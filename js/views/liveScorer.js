@@ -1,5 +1,6 @@
 import { supabase } from '../supabaseClient.js';
 import { enqueueEvent, flushQueue, loadQueue } from '../utils/offlineQueue.js';
+import { getJerseyIconSvg } from '../utils/avatarSvg.js';
 
 export async function renderLiveScorer(container, eventId, token, toast) {
     container.innerHTML = '<div class="loader">Ověřuji zapisovatelský token…</div>';
@@ -15,10 +16,26 @@ export async function renderLiveScorer(container, eventId, token, toast) {
     }
 
     let ev = data.event;
+    let logs = data.logs || [];
+    const teamColor = data.team_color || '#38bdf8';
     const roster = data.roster || [];
+    let selectedId = roster[0]?.id || null;
 
-    const render = () => {
-        const queuedCount = loadQueue().length;
+    const getPlayerLabel = (pid) => {
+        const p = roster.find((x) => x.id === pid);
+        return p ? `#${p.jersey_number ?? '?'} ${p.nickname || p.first_name}` : '—';
+    };
+
+    const renderSummary = () => {
+        const rows = roster.map((p) => {
+            const goals = logs.filter((l) => l.event_type === 'goal' && l.player_id === p.id).length;
+            const assists = logs.filter((l) => l.event_type === 'goal' && (l.assist1_id === p.id || l.assist2_id === p.id)).length;
+            const shots = logs.filter((l) => (l.event_type === 'goal' || l.event_type === 'shot') && l.player_id === p.id).length;
+            const blocks = logs.filter((l) => l.event_type === 'save_block' && l.player_id === p.id).length;
+            const penalties = logs.filter((l) => l.event_type === 'penalty' && l.player_id === p.id).length;
+            return { p, goals, assists, shots, blocks, penalties };
+        });
+
         container.innerHTML = `
       <div class="scoreboard">
         <div>
@@ -34,46 +51,126 @@ export async function renderLiveScorer(container, eventId, token, toast) {
         </div>
       </div>
 
-      ${queuedCount > 0 ? `<div class="panel" style="border-color:var(--warn);">Offline fronta: <strong>${queuedCount}</strong> akcí čeká na signál. <button class="btn btn-sm btn-warn" id="btn-flush">Odeslat teď</button></div>` : ''}
+      <div class="banner-ok">✅ Zápas ukončen a uložen – konečné statistiky</div>
 
-      <div class="row-2" style="margin-bottom:12px;">
-        <button class="btn btn-ghost btn-lg" id="btn-opp-shot">Střela soupeře</button>
-        <button class="btn btn-danger btn-lg" id="btn-opp-goal">Gól soupeře</button>
+      <div class="panel table-scroll">
+        <table>
+          <thead><tr><th>Hráč</th><th>G</th><th>A</th><th>Stř.</th><th>Blok</th><th>Trest</th></tr></thead>
+          <tbody>
+            ${rows.map(({ p, goals, assists, shots, blocks, penalties }) => `
+              <tr>
+                <td><span class="team-badge-inline">${getJerseyIconSvg(p.jersey_number, teamColor, 26)} ${p.nickname || p.first_name}</span></td>
+                <td><strong>${goals}</strong></td>
+                <td>${assists}</td>
+                <td>${shots}</td>
+                <td>${blocks}</td>
+                <td>${penalties}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    };
+
+    const render = () => {
+        if (ev.is_finished) return renderSummary();
+
+        const queuedCount = loadQueue().length;
+        const selectedPlayer = roster.find((p) => p.id === selectedId);
+
+        container.innerHTML = `
+      <div class="scoreboard">
+        <div>
+          <div class="meta">MY</div>
+          <div class="score-num">${ev.home_score ?? 0}</div>
+          <div class="score-shots">Střely: ${ev.home_shots ?? 0}</div>
+        </div>
+        <div style="font-size:1.8rem;color:var(--muted);">:</div>
+        <div>
+          <div class="meta">${ev.opponent_name || 'SOUPEŘ'}</div>
+          <div class="score-num" style="color:var(--danger);">${ev.away_score ?? 0}</div>
+          <div class="score-shots">Střely: ${ev.away_shots ?? 0}</div>
+        </div>
       </div>
 
-      <button class="btn btn-warn btn-lg" id="btn-undo" style="margin-bottom:14px;">
-        ↩️ UNDO (Vrátit poslední akci)
-      </button>
+      ${queuedCount > 0 ? `<div class="panel" style="border-color:var(--warn);">Offline fronta: <strong>${queuedCount}</strong> akcí. <button class="btn btn-sm btn-warn" id="btn-flush">Odeslat</button></div>` : ''}
 
-      <h3 style="margin:6px 0 10px;">Hráči na ledě (${roster.length})</h3>
-      ${roster.map((p) => `
-        <div class="scorer-player" data-pid="${p.id}">
-          <div class="jersey-chip">#${p.jersey_number ?? '?'}</div>
-          <div>
-            <strong>${p.nickname || p.first_name} ${p.last_name || ''}</strong>
-            <div class="scorer-actions">
-              <button class="btn btn-ok btn-sm act-goal">Gól</button>
-              <button class="btn btn-sm act-shot">Střela</button>
-              <button class="btn btn-ghost btn-sm act-save">Blok</button>
+      <div class="scorer-layout">
+        <div class="panel">
+          <h3 style="margin-top:0;">Sestava (${roster.length}) – vyber hráče</h3>
+          ${roster.length === 0 ? '<p class="meta">Zatím nikdo nepotvrdil účast.</p>' : `
+            <div class="jersey-grid">
+              ${roster.map((p) => `
+                <button type="button" class="jersey-card ${p.id === selectedId ? 'selected' : ''}" data-pid="${p.id}">
+                  ${getJerseyIconSvg(p.jersey_number, teamColor, 58)}
+                  <strong>${p.nickname || p.first_name}</strong>
+                </button>
+              `).join('')}
             </div>
-          </div>
+          `}
         </div>
-      `).join('')}
+
+        <div class="panel scorer-panel">
+          <h3 style="margin-top:0;">
+            ${selectedPlayer ? `Akce: #${selectedPlayer.jersey_number ?? '?'} ${selectedPlayer.nickname || selectedPlayer.first_name}` : 'Vyber hráče'}
+          </h3>
+          <div style="display:grid;gap:8px;">
+            <button class="btn btn-ok btn-lg" id="act-goal" ${selectedPlayer ? '' : 'disabled'}>🚨 Gól (+ střela)</button>
+            <button class="btn btn-lg" id="act-shot" ${selectedPlayer ? '' : 'disabled'}>🏒 Střela</button>
+            <button class="btn btn-ghost btn-lg" id="act-save" ${selectedPlayer ? '' : 'disabled'}>🧤 Zákrok / Blok</button>
+            <button class="btn btn-warn btn-lg" id="act-penalty" ${selectedPlayer ? '' : 'disabled'}>⏱ Trest</button>
+          </div>
+
+          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+          <div class="row-2">
+            <button class="btn btn-ghost" id="btn-opp-shot">Střela soupeře</button>
+            <button class="btn btn-danger" id="btn-opp-goal">Gól soupeře</button>
+          </div>
+          <button class="btn btn-ghost btn-block" id="btn-undo" style="margin-top:8px;">↩️ UNDO (Vrátit poslední)</button>
+          <button class="btn btn-danger btn-block" id="btn-finish" style="margin-top:14px;">🏁 Ukončit a uložit zápas</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0;">Poslední události</h3>
+        ${logs.length === 0 ? '<p class="meta">Zatím prázdné.</p>' : logs.slice(0, 8).map((l) => `
+          <div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+            <span><strong>${labelOf(l.event_type)}</strong> ${l.player_id ? `– ${getPlayerLabel(l.player_id)}` : ''}</span>
+            <small class="meta">${new Date(l.created_at).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</small>
+          </div>
+        `).join('')}
+      </div>
 
       <div id="assist-modal" class="modal-backdrop hidden"></div>
     `;
+
+        container.querySelectorAll('.jersey-card').forEach((card) => {
+            card.onclick = () => {
+                selectedId = card.dataset.pid;
+                render();
+            };
+        });
 
         const flushBtn = container.querySelector('#btn-flush');
         if (flushBtn) {
             flushBtn.onclick = async () => {
                 const res = await flushQueue(supabase);
-                toast(`Odesláno ${res.sent} akcí, zbývá ${res.remaining}.`, 'ok');
+                toast(`Odesláno ${res.sent} akcí.`, 'ok');
                 refresh();
             };
         }
 
+        if (selectedPlayer) {
+            container.querySelector('#act-goal').onclick = () => openAssistModal(selectedPlayer.id);
+            container.querySelector('#act-shot').onclick = () => sendEvent('shot', selectedPlayer.id);
+            container.querySelector('#act-save').onclick = () => sendEvent('save_block', selectedPlayer.id);
+            container.querySelector('#act-penalty').onclick = () => sendEvent('penalty', selectedPlayer.id);
+        }
+
         container.querySelector('#btn-opp-shot').onclick = () => sendEvent('opp_shot');
         container.querySelector('#btn-opp-goal').onclick = () => sendEvent('opp_goal');
+
         container.querySelector('#btn-undo').onclick = async () => {
             const { data: undone, error: uErr } = await supabase.rpc('undo_last_match_event_with_token', {
                 p_token: token, p_event_id: eventId
@@ -83,17 +180,28 @@ export async function renderLiveScorer(container, eventId, token, toast) {
             refresh();
         };
 
-        container.querySelectorAll('.scorer-player').forEach((row) => {
-            const pid = row.dataset.pid;
-            row.querySelector('.act-shot').onclick = () => sendEvent('shot', pid);
-            row.querySelector('.act-save').onclick = () => sendEvent('save_block', pid);
-            row.querySelector('.act-goal').onclick = () => openAssistModal(pid);
-        });
+        container.querySelector('#btn-finish').onclick = async () => {
+            if (!confirm('Opravdu ukončit zápas a zobrazit konečné statistiky?')) return;
+            const { error: fErr } = await supabase.rpc('finish_match_with_token', {
+                p_token: token, p_event_id: eventId
+            });
+            if (fErr) toast(fErr.message, 'error');
+            else {
+                ev.is_finished = true;
+                toast('Zápas uložen!', 'ok');
+                renderSummary();
+            }
+        };
     };
+
+    function labelOf(t) {
+        return { goal: '🚨 Gól', shot: '🏒 Střela', save_block: '🧤 Blok', penalty: '⏱ Trest', opp_shot: 'Střela soupeře', opp_goal: '🔴 Gól soupeře' }[t] || t;
+    }
 
     async function refresh() {
         const { data: fresh } = await supabase.rpc('get_scorer_session', { p_token: token, p_event_id: eventId });
         if (fresh?.event) ev = fresh.event;
+        if (fresh?.logs) logs = fresh.logs;
         render();
     }
 
@@ -112,12 +220,7 @@ export async function renderLiveScorer(container, eventId, token, toast) {
             const { error: sendErr } = await supabase.rpc('log_match_event_with_token', payload);
             if (sendErr) throw sendErr;
             toast('Zapsáno!', 'ok');
-            if (type === 'goal') ev.home_score++;
-            if (type === 'goal' || type === 'shot') ev.home_shots++;
-            if (type === 'opp_goal') ev.away_score++;
-            if (type === 'opp_goal' || type === 'opp_shot') ev.away_shots++;
-            render();
-            refresh();
+            await refresh();
         } catch {
             const count = enqueueEvent(payload);
             toast(`Bez signálu – uloženo offline (${count} ve frontě).`, 'error');
@@ -135,11 +238,11 @@ export async function renderLiveScorer(container, eventId, token, toast) {
             modal.innerHTML = `
         <div class="modal-box">
           <h3 style="margin-top:0;">Gól! Vyber asistence</h3>
-          <p class="meta">1. asistence: <strong>${a1 ? '#' + (others.find(x => x.id === a1)?.jersey_number ?? '?') : '—'}</strong> • 2. asistence: <strong>${a2 ? '#' + (others.find(x => x.id === a2)?.jersey_number ?? '?') : '—'}</strong></p>
+          <p class="meta">1.: <strong>${a1 ? getPlayerLabel(a1) : '—'}</strong> • 2.: <strong>${a2 ? getPlayerLabel(a2) : '—'}</strong></p>
           <div class="assist-grid">
             ${others.map((p) => `
               <button class="btn ${p.id === a1 || p.id === a2 ? 'btn-ok' : 'btn-ghost'} pick-a" data-id="${p.id}">
-                #${p.jersey_number ?? '?'}
+                #${p.jersey_number ?? '?'} ${p.nickname || p.first_name}
               </button>
             `).join('')}
           </div>
@@ -163,16 +266,9 @@ export async function renderLiveScorer(container, eventId, token, toast) {
                 };
             });
 
-            modal.querySelector('#btn-no-assist').onclick = () => {
-                modal.classList.add('hidden');
-                sendEvent('goal', scorerId, null, null);
-            };
-            modal.querySelector('#btn-save-goal').onclick = () => {
-                modal.classList.add('hidden');
-                sendEvent('goal', scorerId, a1, a2);
-            };
+            modal.querySelector('#btn-no-assist').onclick = () => { modal.classList.add('hidden'); sendEvent('goal', scorerId, null, null); };
+            modal.querySelector('#btn-save-goal').onclick = () => { modal.classList.add('hidden'); sendEvent('goal', scorerId, a1, a2); };
         };
-
         paint();
     }
 

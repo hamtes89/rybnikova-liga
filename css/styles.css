@@ -462,3 +462,83 @@ th {
     padding: 48px 16px;
     color: var(--muted);
 }
+
+/* Rozhraní zapisovatelky: mřížka dresů + panel tlačítek vedle */
+.scorer-layout {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    align-items: start;
+}
+
+@media (max-width: 680px) {
+    .scorer-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.jersey-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 10px;
+}
+
+.jersey-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    padding: 10px 6px;
+    border-radius: 14px;
+    border: 2px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jersey-card:active {
+    transform: scale(0.96);
+}
+
+.jersey-card.selected {
+    border-color: var(--ice);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+    background: var(--bg-elevated);
+}
+
+.jersey-card strong {
+    font-size: 0.85rem;
+    line-height: 1.15;
+}
+
+.scorer-panel {
+    position: sticky;
+    top: 74px;
+}
+
+.team-badge-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.team-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.team-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-weight: 700;
+}
