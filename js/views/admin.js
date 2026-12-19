@@ -60,20 +60,23 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     if (isCaptain || isOrg) {
         html += `
       <div class="panel">
-        <h3 style="margin-top:0;">📅 Naplánovat akci (zápas nebo opakovaný trénink)</h3>
+        <h3 style="margin-top:0;">📅 Naplánovat akci (Zimák Mělník)</h3>
         <form id="create-event-form">
           <div class="row-2">
             <div>
               <label>Typ akce</label>
               <select id="ev-type">
-                ${isCaptain ? '<option value="match">Nedělní zápas</option>' : ''}
-                ${isOrg ? '<option value="training">Čtvrteční trénink (celá liga)</option>' : ''}
+                <option value="match">Zápas</option>
+                <option value="training">Trénink</option>
               </select>
             </div>
-            <div><label>Název akce</label><input id="ev-title" required placeholder="Nedělní zápas / Čtvrteční trénink" /></div>
+            <div>
+              <label>Název akce</label>
+              <input id="ev-title" required placeholder="Zápas / Trénink" />
+            </div>
           </div>
 
-          <div id="match-teams-fields" class="${isCaptain ? '' : 'hidden'} row-2">
+          <div id="match-teams-fields" class="row-2">
             ${isSuper ? `
               <div>
                 <label>Náš tým</label>
@@ -96,10 +99,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
             <div><label>Kapacita</label><input id="ev-cap" type="number" value="8" min="2" max="40" required /></div>
           </div>
           <div class="row-2">
-            <div><label>Místo</label><input id="ev-loc" value="Rybník" required /></div>
             <div><label>Celková cena (Kč)</label><input id="ev-cost" type="number" value="0" min="0" /></div>
-          </div>
-          <div class="row-2">
             <div>
               <label>Opakování</label>
               <select id="ev-repeat">
@@ -120,7 +120,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
           ${isSuper ? `
             <label>Pro jakou kasu?</label>
             <select id="bank-scope">
-              <option value="training">Tréninková kasa (čtvrtky)</option>
+              <option value="training">Tréninková kasa</option>
               <option value="team">Týmová kasa (${teamList.find((t) => t.id === profile.team_id)?.name || 'můj tým'})</option>
             </select>
           ` : ''}
@@ -143,7 +143,6 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
 
     container.innerHTML = html;
 
-    // Přiřazení hráče do existujícího týmu
     container.querySelector('#join-team-form').onsubmit = async (e) => {
         e.preventDefault();
         const teamId = container.querySelector('#join-team-id').value;
@@ -159,7 +158,6 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         }
     };
 
-    // Superadmin přidání týmu
     const teamForm = container.querySelector('#create-team-form');
     if (teamForm) {
         teamForm.onsubmit = async (e) => {
@@ -176,7 +174,6 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         };
     }
 
-    // Formulář akce
     const evForm = container.querySelector('#create-event-form');
     if (evForm) {
         const typeSel = container.querySelector('#ev-type');
@@ -209,7 +206,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
                     title: container.querySelector('#ev-title').value.trim(),
                     event_date: d.toISOString(),
                     capacity: Number(container.querySelector('#ev-cap').value),
-                    location: container.querySelector('#ev-loc').value.trim(),
+                    location: 'Zimák Mělník',
                     total_cost: Number(container.querySelector('#ev-cost').value) || 0,
                     created_by: profile.id
                 });
@@ -220,11 +217,11 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
             else {
                 toast(`Vytvořeno akcí: ${count}`, 'ok');
                 e.target.reset();
+                matchFields.classList.remove('hidden');
             }
         };
     }
 
-    // Bankovní účet
     const bankForm = container.querySelector('#bank-form');
     if (bankForm) {
         bankForm.onsubmit = async (e) => {
@@ -248,7 +245,6 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         };
     }
 
-    // Superadmin tabulka účtů
     if (isSuper) {
         const wrap = container.querySelector('#superadmin-users');
         const { data: users } = await supabase.from('profiles').select('*').order('last_name', { ascending: true });
