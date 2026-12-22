@@ -25,11 +25,17 @@ export async function renderAuthView(container, onSuccess, toast) {
         }
     }
 
+    // V funkci renderAuthView najdi začátek container.innerHTML = `...` a nahraď horní část za:
     container.innerHTML = `
-        <div class="panel" style="max-width:460px;margin:20px auto;">
-            ${inviteBanner}
-            <h2 style="margin-top:0;">Vstup do arény 🏒</h2>
-            <p class="meta">Přihlas se nebo si vytvoř účet. Po registraci si můžeš založit vlastní tým nebo přijmout pozvánku.</p>
+  <div class="panel auth-panel">
+    <div class="hero-banner">
+      <img src="./assets/hero-arena.png" alt="Hokejová aréna" onerror="this.parentElement.remove()" />
+    </div>
+    <div class="auth-body">
+      ${inviteBanner}
+      <h2 style="margin-top:0;">Vstup do arény 🏒</h2>
+      <p class="meta">Přihlas se nebo si vytvoř účet. Do týmu se přidáš přes pozvánku od kapitána.</p>
+      
 
             <div class="btn-group" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">
                 <button type="button" class="btn active-state" id="tab-login">Přihlášení</button>
@@ -59,6 +65,7 @@ export async function renderAuthView(container, onSuccess, toast) {
 
                 <button type="submit" class="btn btn-lg" id="auth-submit" style="margin-top:16px;">Přihlásit se</button>
             </form>
+           </div>
         </div>
         `;
 

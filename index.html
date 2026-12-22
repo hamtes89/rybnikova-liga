@@ -4,8 +4,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#07111f" />
+    <meta name="theme-color" content="#090d16" />
     <title>Rybníková Liga</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/png" href="./assets/icon-192.png" />
     <link rel="apple-touch-icon" href="./assets/icon-192.png" />
@@ -18,7 +22,7 @@
     <header class="topbar">
         <div class="brand" id="brand-home">
             <span class="brand-badge">4v4</span>
-            <div>
+            <div class="brand-text">
                 <h1>Rybníková Liga</h1>
                 <small id="connection-status" class="status-online">Online</small>
             </div>
@@ -31,10 +35,10 @@
     </header>
 
     <nav id="main-nav" class="main-nav hidden" aria-label="Hlavní navigace">
-        <button data-route="dashboard" class="nav-pill active">📅 Akce a docházka</button>
-        <button data-route="finances" class="nav-pill">💳 Finance a QR</button>
-        <button data-route="stats" class="nav-pill">🏆 Karty a statistiky</button>
-        <button data-route="admin" class="nav-pill">⚙️ Tým a správa</button>
+        <button data-route="dashboard" class="nav-pill active">📅 Akce</button>
+        <button data-route="finances" class="nav-pill">💳 Finance</button>
+        <button data-route="stats" class="nav-pill">🏆 Karty</button>
+        <button data-route="admin" class="nav-pill">⚙️ Správa</button>
     </nav>
 
     <main id="app" class="container">
