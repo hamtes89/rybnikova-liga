@@ -79,7 +79,11 @@ export async function renderDashboard(container, profile, toast) {
     : `<div class="panel" style="border-color:var(--warn);">Zatím nejsi v žádném týmu. Požádej kapitána o pozvánku nebo si jako správce založ tým v záložce <strong>Správa</strong>.</div>`;
 
   container.innerHTML = statusBanner + (visibleEvents.length === 0
-    ? '<div class="panel">Zatím žádné akce. Přidej je v záložce <strong>Správa</strong>.</div>'
+    ? `<div class="panel empty-state">
+         <img src="./assets/empty-ice.png" alt="Prázdný led" onerror="this.remove()" />
+         <h3 style="margin-bottom:4px;">Na ledě je zatím prázdno</h3>
+         <p class="meta">Zatím nejsou naplánované žádné akce. Přidej je v záložce <strong>Správa</strong>.</p>
+       </div>`
     : visibleEvents.map((ev) => {
       const rsvps = ev.rsvps || [];
       const confirmed = rsvps.filter((r) => r.status === 'confirmed').length;

@@ -80,71 +80,69 @@ export async function renderLiveScorer(container, eventId, token, toast) {
     const selectedPlayer = roster.find((p) => p.id === selectedId);
 
     container.innerHTML = `
-      <div class="scoreboard">
-        <div>
-          <div class="meta">MY</div>
-          <div class="score-num">${ev.home_score ?? 0}</div>
-          <div class="score-shots">Střely: ${ev.home_shots ?? 0}</div>
+      <div class="scorer-shell">
+        <div class="scoreboard-compact">
+          <div class="sc-side">
+            <span class="sc-team">MY</span>
+            <span class="sc-num">${ev.home_score ?? 0}</span>
+            <span class="sc-shots">Stř.: ${ev.home_shots ?? 0}</span>
+          </div>
+          <div class="sc-sep">:</div>
+          <div class="sc-side">
+            <span class="sc-team">${ev.opponent_name || 'SOUPEŘ'}</span>
+            <span class="sc-num away">${ev.away_score ?? 0}</span>
+            <span class="sc-shots">Stř.: ${ev.away_shots ?? 0}</span>
+          </div>
         </div>
-        <div style="font-size:1.8rem;color:var(--muted);">:</div>
-        <div>
-          <div class="meta">${ev.opponent_name || 'SOUPEŘ'}</div>
-          <div class="score-num" style="color:var(--danger);">${ev.away_score ?? 0}</div>
-          <div class="score-shots">Střely: ${ev.away_shots ?? 0}</div>
-        </div>
-      </div>
 
-      ${queuedCount > 0 ? `<div class="panel" style="border-color:var(--warn);">Offline fronta: <strong>${queuedCount}</strong> akcí. <button class="btn btn-sm btn-warn" id="btn-flush">Odeslat</button></div>` : ''}
+        ${queuedCount > 0 ? `<div class="panel" style="padding:8px 12px;margin:0;border-color:var(--warn);font-size:0.84rem;display:flex;justify-content:space-between;align-items:center;">Offline fronta: <strong>${queuedCount}</strong> <button class="btn btn-xs btn-warn" id="btn-flush">Odeslat</button></div>` : ''}
 
-      <div class="scorer-layout">
-        <div class="panel">
-          <h3 style="margin-top:0;">Na ledě (${roster.length}) – klikni na dres</h3>
-          ${roster.length === 0 ? '<p class="meta">Zatím nikdo nepotvrdil účast.</p>' : `
-            <div class="rink-board">
-              <svg class="rink-svg" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true">
-                <rect x="4" y="4" width="592" height="352" rx="72" ry="72" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="4" />
-                <line x1="300" y1="6" x2="300" y2="354" stroke="rgba(244,63,94,0.45)" stroke-width="4" stroke-dasharray="10 8" />
-                <line x1="200" y1="6" x2="200" y2="354" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
-                <line x1="400" y1="6" x2="400" y2="354" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
-                <circle cx="300" cy="180" r="46" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="3" />
-                <circle cx="300" cy="180" r="6" fill="rgba(56,189,248,0.6)" />
-                <circle cx="115" cy="95" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
-                <circle cx="115" cy="265" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
-                <circle cx="485" cy="95" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
-                <circle cx="485" cy="265" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
-                <path d="M26 154 A26 26 0 0 1 26 206 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
-                <path d="M574 154 A26 26 0 0 0 574 206 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
-              </svg>
-              <div class="rink-players">
-                ${roster.map((p) => `
-                  <button type="button" class="jersey-card ${p.id === selectedId ? 'selected' : ''}" data-pid="${p.id}">
-                    ${getJerseyIconSvg(p.jersey_number, teamColor, 58)}
-                    <strong>${p.nickname || p.first_name}</strong>
-                  </button>
-                `).join('')}
-              </div>
+        ${roster.length === 0 ? '<div class="panel"><p class="meta">Zatím nikdo nepotvrdil účast.</p></div>' : `
+          <div class="rink-board">
+            <svg class="rink-svg" viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="4" y="4" width="592" height="312" rx="64" ry="64" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="4" />
+              <line x1="300" y1="6" x2="300" y2="314" stroke="rgba(244,63,94,0.45)" stroke-width="4" stroke-dasharray="10 8" />
+              <line x1="200" y1="6" x2="200" y2="314" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
+              <line x1="400" y1="6" x2="400" y2="314" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
+              <circle cx="300" cy="160" r="42" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="3" />
+              <circle cx="300" cy="160" r="6" fill="rgba(56,189,248,0.6)" />
+              <circle cx="110" cy="84" r="30" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
+              <circle cx="110" cy="236" r="30" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
+              <circle cx="490" cy="84" r="30" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
+              <circle cx="490" cy="236" r="30" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
+              <path d="M24 134 A26 26 0 0 1 24 186 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
+              <path d="M576 134 A26 26 0 0 0 576 186 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
+            </svg>
+            <div class="rink-players">
+              ${roster.map((p) => `
+                <button type="button" class="jersey-card ${p.id === selectedId ? 'selected' : ''}" data-pid="${p.id}">
+                  ${getJerseyIconSvg(p.jersey_number, teamColor, 40)}
+                  <strong>${p.nickname || p.first_name}</strong>
+                </button>
+              `).join('')}
             </div>
-          `}
-        </div>
+          </div>
+        `}
 
-        <div class="panel scorer-panel">
-          <h3 style="margin-top:0;">
-            ${selectedPlayer ? `Akce: #${selectedPlayer.jersey_number ?? '?'} ${selectedPlayer.nickname || selectedPlayer.first_name}` : 'Vyber hráče'}
-          </h3>
-          <div style="display:grid;gap:8px;">
-            <button class="btn btn-ok btn-lg" id="act-goal" ${selectedPlayer ? '' : 'disabled'}>🚨 Gól (+ střela)</button>
-            <button class="btn btn-lg" id="act-shot" ${selectedPlayer ? '' : 'disabled'}>🏒 Střela</button>
-            <button class="btn btn-ghost btn-lg" id="act-save" ${selectedPlayer ? '' : 'disabled'}>🧤 Zákrok / Blok</button>
-            <button class="btn btn-warn btn-lg" id="act-penalty" ${selectedPlayer ? '' : 'disabled'}>⏱ Trest</button>
+        <div class="scorer-actions-box">
+          <p class="scorer-selected-label">
+            ${selectedPlayer ? `Vybrán: #${selectedPlayer.jersey_number ?? '?'} ${selectedPlayer.nickname || selectedPlayer.first_name}` : '👆 Ťukni na dres hráče na ledě'}
+          </p>
+
+          <div class="scorer-grid-2x2">
+            <button class="btn btn-ok" id="act-goal" ${selectedPlayer ? '' : 'disabled'}>🚨 Gól</button>
+            <button class="btn" id="act-shot" ${selectedPlayer ? '' : 'disabled'}>🏒 Střela</button>
+            <button class="btn btn-ghost" id="act-save" ${selectedPlayer ? '' : 'disabled'}>🧤 Blok</button>
+            <button class="btn btn-warn" id="act-penalty" ${selectedPlayer ? '' : 'disabled'}>⏱ Trest</button>
           </div>
 
-          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
-          <div class="row-2">
+          <div class="scorer-utility-row">
             <button class="btn btn-ghost" id="btn-opp-shot">Střela soupeře</button>
             <button class="btn btn-danger" id="btn-opp-goal">Gól soupeře</button>
+            <button class="btn btn-ghost" id="btn-undo" title="Vrátit poslední akci">↩️</button>
           </div>
-          <button class="btn btn-ghost btn-block" id="btn-undo" style="margin-top:8px;">↩️ UNDO (Vrátit poslední)</button>
-          <button class="btn btn-danger btn-block" id="btn-finish" style="margin-top:14px;">🏁 Ukončit a uložit zápas</button>
+
+          <button class="btn btn-ghost scorer-finish-btn" id="btn-finish">🏁 Ukončit a uložit zápas</button>
         </div>
       </div>
 

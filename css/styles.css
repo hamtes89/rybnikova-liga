@@ -708,3 +708,140 @@ th {
     background: color-mix(in srgb, var(--surface) 78%, transparent);
     backdrop-filter: blur(4px);
 }
+
+/* Kompaktní mobilní zapisovatelka na jednu obrazovku */
+.scorer-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.scoreboard-compact {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 12px;
+    margin-bottom: 0;
+}
+
+.scoreboard-compact .sc-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+}
+
+.scoreboard-compact .sc-team {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
+}
+
+.scoreboard-compact .sc-num {
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: var(--ice);
+}
+
+.scoreboard-compact .sc-num.away {
+    color: var(--danger);
+}
+
+.scoreboard-compact .sc-shots {
+    font-size: 0.7rem;
+    color: var(--muted);
+}
+
+.scoreboard-compact .sc-sep {
+    font-size: 1.4rem;
+    color: var(--muted);
+    font-weight: 800;
+}
+
+.scorer-shell .rink-board {
+    min-height: 176px;
+    padding: 10px 8px;
+    border-radius: 20px;
+}
+
+.scorer-shell .rink-players {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    min-height: 152px;
+}
+
+.scorer-shell .jersey-card {
+    padding: 6px 2px;
+    border-radius: 12px;
+    gap: 2px;
+    min-height: 68px;
+}
+
+.scorer-shell .jersey-card strong {
+    font-size: 0.72rem;
+    line-height: 1.1;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scorer-actions-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.scorer-selected-label {
+    font-size: 0.86rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--text);
+    margin: 0;
+}
+
+.scorer-grid-2x2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.scorer-grid-2x2 .btn {
+    min-height: 50px;
+    font-size: 0.94rem;
+    padding: 8px 6px;
+    border-radius: 12px;
+}
+
+.scorer-utility-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+}
+
+.scorer-utility-row .btn {
+    min-height: 38px;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+    border-radius: 10px;
+}
+
+.scorer-finish-btn {
+    min-height: 36px;
+    font-size: 0.8rem;
+    padding: 6px 10px;
+    border-radius: 10px;
+}
