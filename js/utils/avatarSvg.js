@@ -1,6 +1,6 @@
 export function getHockeyAvatarSvg(jerseyNumber = '?', primary = '#38bdf8', secondary = '#0f172a') {
-    const num = jerseyNumber === null || jerseyNumber === undefined || jerseyNumber === '' ? '?' : String(jerseyNumber);
-    return `
+  const num = jerseyNumber === null || jerseyNumber === undefined || jerseyNumber === '' ? '?' : String(jerseyNumber);
+  return `
   <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hokejista číslo ${num}">
     <defs>
       <linearGradient id="bg-${num}" x1="0" y1="0" x2="1" y2="1">
@@ -19,14 +19,43 @@ export function getHockeyAvatarSvg(jerseyNumber = '?', primary = '#38bdf8', seco
   </svg>`;
 }
 
-export function getJerseyIconSvg(jerseyNumber = '?', color = '#38bdf8', size = 64) {
-    const num = jerseyNumber === null || jerseyNumber === undefined || jerseyNumber === '' ? '?' : String(jerseyNumber);
-    return `
-  <svg viewBox="0 0 100 92" width="${size}" height="${Math.round(size * 0.92)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dres #${num}">
-    <path d="M32 6 L12 18 L4 44 L22 50 L26 36 L26 86 L74 86 L74 36 L78 50 L96 44 L88 18 L68 6 C63 16 37 16 32 6 Z"
-          fill="${color}" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M26 70 H74" stroke="#ffffff" stroke-opacity="0.45" stroke-width="5"/>
-    <text x="50" y="54" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="900" font-size="26"
-          style="paint-order: stroke; stroke: rgba(0,0,0,0.45); stroke-width: 3px;">${num}</text>
-  </svg>`;
+export function getJerseyIconSvg(number, color = '#38bdf8', size = 44) {
+  const numText = number === null || number === undefined || number === '' ? '?' : String(number);
+  const fillColor = color && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : '#38bdf8';
+
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">
+      <!-- Tělo a rukávy dresu -->
+      <path
+        d="M20 10 L10 18 L4 32 L14 37 L18 28 L18 54 L46 54 L46 28 L50 37 L60 32 L54 18 L44 10 L38 14 C34 18 30 18 26 14 Z"
+        fill="${fillColor}"
+        stroke="#e2e8f0"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+      />
+      <!-- Proužek na rukávech a spodku -->
+      <rect x="18" y="45" width="28" height="4" fill="rgba(255,255,255,0.45)" />
+      <!-- Límec -->
+      <path
+        d="M24 12 C28 19 36 19 40 12"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      />
+      <!-- Číslo dresu -->
+      <text
+        x="32"
+        y="37"
+        text-anchor="middle"
+        fill="#ffffff"
+        stroke="#0f172a"
+        stroke-width="2.5"
+        paint-order="stroke"
+        font-family="'Plus Jakarta Sans', sans-serif"
+        font-size="${numText.length > 2 ? '13' : '16'}"
+        font-weight="800"
+      >${numText}</text>
+    </svg>
+  `;
 }
