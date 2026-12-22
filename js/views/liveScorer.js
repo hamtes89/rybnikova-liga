@@ -19,7 +19,7 @@ export async function renderLiveScorer(container, eventId, token, toast) {
   let logs = data.logs || [];
   const teamColor = data.team_color || '#38bdf8';
   const roster = data.roster || [];
-  let selectedId = roster[0]?.id || null;
+  let selectedId = null;
 
   const getPlayerLabel = (pid) => {
     const p = roster.find((x) => x.id === pid);
@@ -102,22 +102,16 @@ export async function renderLiveScorer(container, eventId, token, toast) {
           ${roster.length === 0 ? '<p class="meta">Zatím nikdo nepotvrdil účast.</p>' : `
             <div class="rink-board">
               <svg class="rink-svg" viewBox="0 0 600 360" preserveAspectRatio="none" aria-hidden="true">
-                <!-- Mantinel -->
                 <rect x="4" y="4" width="592" height="352" rx="72" ry="72" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="4" />
-                <!-- Červená středová čára -->
                 <line x1="300" y1="6" x2="300" y2="354" stroke="rgba(244,63,94,0.45)" stroke-width="4" stroke-dasharray="10 8" />
-                <!-- Modré čáry -->
                 <line x1="200" y1="6" x2="200" y2="354" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
                 <line x1="400" y1="6" x2="400" y2="354" stroke="rgba(56,189,248,0.4)" stroke-width="4" />
-                <!-- Středový kruh -->
                 <circle cx="300" cy="180" r="46" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="3" />
                 <circle cx="300" cy="180" r="6" fill="rgba(56,189,248,0.6)" />
-                <!-- Kruhy pro vhazování -->
                 <circle cx="115" cy="95" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
                 <circle cx="115" cy="265" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
                 <circle cx="485" cy="95" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
                 <circle cx="485" cy="265" r="34" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="2.5" />
-                <!-- Brankoviště -->
                 <path d="M26 154 A26 26 0 0 1 26 206 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
                 <path d="M574 154 A26 26 0 0 0 574 206 Z" fill="rgba(56,189,248,0.18)" stroke="rgba(56,189,248,0.5)" stroke-width="2" />
               </svg>
@@ -152,16 +146,6 @@ export async function renderLiveScorer(container, eventId, token, toast) {
           <button class="btn btn-ghost btn-block" id="btn-undo" style="margin-top:8px;">↩️ UNDO (Vrátit poslední)</button>
           <button class="btn btn-danger btn-block" id="btn-finish" style="margin-top:14px;">🏁 Ukončit a uložit zápas</button>
         </div>
-      </div>
-
-      <div class="panel">
-        <h3 style="margin-top:0;">Poslední události</h3>
-        ${logs.length === 0 ? '<p class="meta">Zatím prázdné.</p>' : logs.slice(0, 8).map((l) => `
-          <div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
-            <span><strong>${labelOf(l.event_type)}</strong> ${l.player_id ? `– ${getPlayerLabel(l.player_id)}` : ''}</span>
-            <small class="meta">${new Date(l.created_at).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</small>
-          </div>
-        `).join('')}
       </div>
 
       <div id="assist-modal" class="modal-backdrop hidden"></div>
@@ -199,6 +183,7 @@ export async function renderLiveScorer(container, eventId, token, toast) {
       });
       if (uErr) toast(uErr.message, 'error');
       else toast(undone ? 'Poslední akce vrácena.' : 'Není co vrátit.', 'ok');
+      selectedId = null;
       refresh();
     };
 
@@ -215,10 +200,6 @@ export async function renderLiveScorer(container, eventId, token, toast) {
       }
     };
   };
-
-  function labelOf(t) {
-    return { goal: '🚨 Gól', shot: '🏒 Střela', save_block: '🧤 Blok', penalty: '⏱ Trest', opp_shot: 'Střela soupeře', opp_goal: '🔴 Gól soupeře' }[t] || t;
-  }
 
   async function refresh() {
     const { data: fresh } = await supabase.rpc('get_scorer_session', { p_token: token, p_event_id: eventId });
@@ -242,10 +223,12 @@ export async function renderLiveScorer(container, eventId, token, toast) {
       const { error: sendErr } = await supabase.rpc('log_match_event_with_token', payload);
       if (sendErr) throw sendErr;
       toast('Zapsáno!', 'ok');
+      selectedId = null;
       await refresh();
     } catch {
       const count = enqueueEvent(payload);
       toast(`Bez signálu – uloženo offline (${count} ve frontě).`, 'error');
+      selectedId = null;
       render();
     }
   }
