@@ -104,20 +104,20 @@ export async function renderFinances(container, profile, toast, keepPosition = f
               <thead><tr><th>#</th><th>Hráč</th><th>Zůstatek</th><th></th></tr></thead>
               <tbody>
                 ${manageBalances.map((u) => {
-                  const bal = Number(u.balance || 0);
-                  return `
+    const bal = Number(u.balance || 0);
+    return `
                     <tr>
                       <td><strong>${u.jersey_number ?? '?'}</strong></td>
                       <td>${formatPlayerFull(u)}</td>
                       <td style="color:${bal > 0 ? 'var(--warn)' : 'var(--ok)'};font-weight:800;">${bal.toFixed(0)} Kč</td>
                       <td style="white-space:nowrap;">
                         ${bal > 0
-                          ? `<button type="button" class="btn btn-ok btn-xs btn-reset-bal" data-uid="${u.id}" data-name="${formatPlayerFull(u)}">Vynulovat</button>`
-                          : '<span class="meta">OK</span>'}
+        ? `<button type="button" class="btn btn-ok btn-xs btn-reset-bal" data-uid="${u.id}" data-name="${formatPlayerFull(u)}">Vynulovat</button>`
+        : '<span class="meta">OK</span>'}
                       </td>
                     </tr>
                   `;
-                }).join('')}
+  }).join('')}
               </tbody>
             </table>
           </div>

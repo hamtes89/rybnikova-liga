@@ -4,12 +4,7 @@ import { downloadEventIcs } from '../utils/icsExport.js';
 const openEventIds = new Set();
 let showPastEvents = false;
 
-const PLAYER_ICON_SVG = `
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color:var(--ice);flex-shrink:0;">
-    <circle cx="12" cy="5" r="3"/>
-    <path d="M12 9c-3.3 0-6 2.1-6 4.8V20h12v-6.2C18 11.1 15.3 9 12 9z"/>
-  </svg>
-`;
+const PLAYER_ICON_SVG = `<img src="./assets/icon-player.png" alt="" width="16" height="16" style="object-fit:contain;flex-shrink:0;" />`;
 
 function formatPlayerShort(p) {
   if (!p) return 'Hráč';
@@ -152,6 +147,7 @@ export async function renderDashboard(container, profile, toast, keepPosition = 
             ${canManageEvent(ev) && ev.type === 'match' ? `<button class="btn btn-sm btn-scorer-link" type="button">📝 Zapisovatelka</button>` : ''}
             ${canManageEvent(ev) ? `
               <button class="btn btn-warn btn-sm btn-edit" type="button">✏️ Upravit</button>
+              ${canManageEvent(ev) && (ev.total_cost || 0) > 0 ? `<button class="btn btn-ok btn-sm btn-charge" type="button">💰 Rozpočítat (${ev.total_cost} Kč)</button>` : ''}
               <button class="btn btn-danger btn-sm btn-del" type="button">🗑 Smazat</button>
             ` : ''}
           </div>
