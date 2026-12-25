@@ -919,3 +919,20 @@ th {
     flex-shrink: 0;
     border: 1px solid var(--border);
 }
+
+.nav-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.nav-icon {
+    width: 32px !important;
+    height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+    object-fit: contain;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
