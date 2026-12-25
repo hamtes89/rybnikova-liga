@@ -2,6 +2,15 @@ import { supabase } from '../supabaseClient.js';
 import { czechAccountToIban } from '../utils/spayd.js';
 import { getJerseyIconSvg } from '../utils/avatarSvg.js';
 
+function formatPlayerFull(p) {
+  if (!p) return 'Hráč';
+  const first = (p.first_name || '').trim();
+  const last = (p.last_name || '').trim();
+  const nick = (p.nickname || '').trim();
+  if (nick) return `${first} "${nick}" ${last}`.trim();
+  return `${first} ${last}`.trim() || 'Hráč';
+}
+
 export async function renderAdmin(container, profile, toast, reloadApp) {
   const isSuper = profile.role === 'superadmin';
   const isCaptain = profile.role === 'captain' || isSuper;
@@ -31,7 +40,12 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         <button class="btn btn-block" style="margin-top:12px;" type="submit">Vytvořit tým</button>
       </form>
       <div class="team-chip-list">
-        ${teamList.map((t) => `<span class="team-chip">${getJerseyIconSvg('', t.primary_color, 26)} ${t.name}</span>`).join('')}
+        ${teamList.map((t) => `
+          <span class="team-chip" style="display:inline-flex;align-items:center;gap:6px;">
+            ${getJerseyIconSvg('', t.primary_color, 26)} ${t.name}
+            ${isSuper ? `<button type="button" class="btn btn-danger btn-xs btn-del-team" data-tid="${t.id}" data-name="${t.name}" title="Smazat tým" style="padding:2px 6px;margin-left:2px;">×</button>` : ''}
+          </span>
+        `).join('')}
       </div>
     </div>
 
@@ -139,6 +153,15 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     </div>
   `;
 
+  if (!isSuper && profile.role === 'captain' && profile.team_id) {
+    html += `
+      <div class="panel">
+        <h3>👥 Soupiska mého týmu</h3>
+        <div id="captain-roster" class="loader">Načítám hráče…</div>
+      </div>
+    `;
+  }
+
   if (isSuper) {
     html += `
       <div class="panel">
@@ -158,6 +181,22 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     if (error) toast(error.message, 'error');
     else { toast(`Tým „${name}“ vytvořen!`, 'ok'); await reloadApp(); }
   };
+
+  container.querySelectorAll('.btn-del-team').forEach((btn) => {
+    btn.onclick = async () => {
+      const tName = btn.dataset.name;
+      if (!confirm(`Opravdu smazat tým „${tName}“?\n\nOdpojí hráče z týmu a smaže všechny zápasy a příspěvky tohoto týmu.`)) return;
+      btn.disabled = true;
+      const { error } = await supabase.rpc('admin_delete_team', { p_team_id: btn.dataset.tid });
+      if (error) {
+        btn.disabled = false;
+        toast(error.message, 'error');
+      } else {
+        toast(`Tým „${tName}“ smazán.`, 'ok');
+        await reloadApp();
+      }
+    };
+  });
 
   container.querySelector('#invite-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -184,7 +223,12 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
       p_team_id: isSuper ? container.querySelector('#mp-team').value : profile.team_id
     });
     if (error) toast(error.message, 'error');
-    else { toast('Hráč přidán do soupisky!', 'ok'); e.target.reset(); if (isSuper) loadUsersTable(); }
+    else {
+      toast('Hráč přidán do soupisky!', 'ok');
+      e.target.reset();
+      if (isSuper) loadUsersTable();
+      else if (profile.role === 'captain') loadCaptainRoster();
+    }
   };
 
   const typeSel = container.querySelector('#ev-type');
@@ -238,6 +282,69 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     else toast('Číslo účtu uloženo.', 'ok');
   };
 
+  async function loadCaptainRoster() {
+    const wrap = container.querySelector('#captain-roster');
+    if (!wrap) return;
+    const { data: members } = await supabase
+      .from('profiles')
+      .select('id, first_name, last_name, nickname, jersey_number, role')
+      .eq('team_id', profile.team_id)
+      .order('last_name', { ascending: true });
+
+    const list = members || [];
+    if (!list.length) {
+      wrap.className = '';
+      wrap.innerHTML = '<p class="meta">V týmu zatím nejsou žádní hráči.</p>';
+      return;
+    }
+
+    wrap.className = 'table-scroll';
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>#</th><th>Hráč</th><th>Role</th><th>Akce</th></tr></thead>
+        <tbody>
+          ${list.map((u) => {
+      const isSelf = u.id === profile.id;
+      const canRemove = !isSelf && u.role !== 'superadmin' && u.role !== 'captain';
+      return `
+              <tr data-uid="${u.id}" data-name="${formatPlayerFull(u)}">
+                <td><strong>${u.jersey_number ?? '?'}</strong></td>
+                <td>${formatPlayerFull(u)}</td>
+                <td>${u.role}</td>
+                <td style="white-space:nowrap;">
+                  ${canRemove ? `
+                    <button type="button" class="btn btn-warn btn-xs cap-remove">Odebrat</button>
+                    <button type="button" class="btn btn-danger btn-xs cap-delete">Smazat</button>
+                  ` : '<span class="meta">—</span>'}
+                </td>
+              </tr>
+            `;
+    }).join('')}
+        </tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll('.cap-remove').forEach((btn) => {
+      btn.onclick = async () => {
+        const row = btn.closest('tr');
+        if (!confirm(`Odebrat hráče „${row.dataset.name}“ z týmu? (Jeho profil a staré statistiky zůstanou.)`)) return;
+        const { error } = await supabase.rpc('admin_remove_from_team', { p_profile_id: row.dataset.uid });
+        if (error) toast(error.message, 'error');
+        else { toast('Hráč odebrán z týmu.', 'ok'); loadCaptainRoster(); }
+      };
+    });
+
+    wrap.querySelectorAll('.cap-delete').forEach((btn) => {
+      btn.onclick = async () => {
+        const row = btn.closest('tr');
+        if (!confirm(`Opravdu trvale smazat profil hráče „${row.dataset.name}“?`)) return;
+        const { error } = await supabase.rpc('admin_delete_player', { p_profile_id: row.dataset.uid });
+        if (error) toast(error.message, 'error');
+        else { toast('Hráč smazán.', 'ok'); loadCaptainRoster(); }
+      };
+    });
+  }
+
   async function loadUsersTable() {
     const wrap = container.querySelector('#superadmin-users');
     if (!wrap) return;
@@ -245,29 +352,37 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     wrap.className = 'table-scroll';
     wrap.innerHTML = `
       <table>
-        <thead><tr><th>Hráč</th><th>Tým</th><th>Role</th><th>Dres</th><th></th></tr></thead>
+        <thead><tr><th>Hráč</th><th>Tým</th><th>Role</th><th>Dres</th><th>Akce</th></tr></thead>
         <tbody>
-          ${(users || []).map((u) => `
-            <tr data-uid="${u.id}">
-              <td><strong>${u.first_name} ${u.last_name || ''}</strong><br><small class="meta">${u.nickname || ''}</small></td>
-              <td>
-                <select class="sa-team">
-                  <option value="">— bez týmu —</option>
-                  ${teamList.map((t) => `<option value="${t.id}" ${u.team_id === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
-                </select>
-              </td>
-              <td>
-                <select class="sa-role">
-                  ${['player', 'captain', 'organizer', 'superadmin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-                </select>
-              </td>
-              <td><input class="sa-num" type="number" min="0" max="99" value="${u.jersey_number ?? ''}" style="width:68px;" /></td>
-              <td><button class="btn btn-sm btn-ok sa-save">Uložit</button></td>
-            </tr>
-          `).join('')}
+          ${(users || []).map((u) => {
+      const isSelf = u.id === profile.id;
+      return `
+              <tr data-uid="${u.id}" data-name="${formatPlayerFull(u)}">
+                <td><strong>${formatPlayerFull(u)}</strong></td>
+                <td>
+                  <select class="sa-team">
+                    <option value="">— bez týmu —</option>
+                    ${teamList.map((t) => `<option value="${t.id}" ${u.team_id === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+                  </select>
+                </td>
+                <td>
+                  <select class="sa-role">
+                    ${['player', 'captain', 'organizer', 'superadmin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  </select>
+                </td>
+                <td><input class="sa-num" type="number" min="0" max="99" value="${u.jersey_number ?? ''}" style="width:68px;" /></td>
+                <td style="white-space:nowrap;">
+                  <button type="button" class="btn btn-sm btn-ok sa-save">Uložit</button>
+                  ${u.team_id ? `<button type="button" class="btn btn-xs btn-warn sa-remove" title="Odebrat z týmu">Odebrat</button>` : ''}
+                  ${!isSelf ? `<button type="button" class="btn btn-xs btn-danger sa-delete" title="Smazat profil">Smazat</button>` : ''}
+                </td>
+              </tr>
+            `;
+    }).join('')}
         </tbody>
       </table>
     `;
+
     wrap.querySelectorAll('.sa-save').forEach((btn) => {
       btn.onclick = async () => {
         const row = btn.closest('tr');
@@ -277,10 +392,31 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
           jersey_number: row.querySelector('.sa-num').value ? Number(row.querySelector('.sa-num').value) : null
         }).eq('id', row.dataset.uid);
         if (error) toast(error.message, 'error');
-        else toast('Účet aktualizován.', 'ok');
+        else { toast('Účet aktualizován.', 'ok'); loadUsersTable(); }
+      };
+    });
+
+    wrap.querySelectorAll('.sa-remove').forEach((btn) => {
+      btn.onclick = async () => {
+        const row = btn.closest('tr');
+        if (!confirm(`Odebrat hráče „${row.dataset.name}“ z týmu? (Jeho profil a staré statistiky zůstanou.)`)) return;
+        const { error } = await supabase.rpc('admin_remove_from_team', { p_profile_id: row.dataset.uid });
+        if (error) toast(error.message, 'error');
+        else { toast('Hráč odebrán z týmu.', 'ok'); loadUsersTable(); }
+      };
+    });
+
+    wrap.querySelectorAll('.sa-delete').forEach((btn) => {
+      btn.onclick = async () => {
+        const row = btn.closest('tr');
+        if (!confirm(`Opravdu trvale smazat profil hráče „${row.dataset.name}“?`)) return;
+        const { error } = await supabase.rpc('admin_delete_player', { p_profile_id: row.dataset.uid });
+        if (error) toast(error.message, 'error');
+        else { toast('Hráč smazán.', 'ok'); loadUsersTable(); }
       };
     });
   }
 
   if (isSuper) loadUsersTable();
+  else if (profile.role === 'captain' && profile.team_id) loadCaptainRoster();
 }

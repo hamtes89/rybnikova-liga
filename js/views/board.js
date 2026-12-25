@@ -1,12 +1,11 @@
 import { supabase } from '../supabaseClient.js';
 
-function formatPlayerFull(p) {
+function formatPlayerShort(p) {
     if (!p) return 'Hráč';
-    const first = (p.first_name || '').trim();
-    const last = (p.last_name || '').trim();
     const nick = (p.nickname || '').trim();
-    if (nick) return `${first} "${nick}" ${last}`.trim();
-    return `${first} ${last}`.trim() || 'Hráč';
+    const last = (p.last_name || '').trim();
+    const first = (p.first_name || '').trim();
+    return nick || last || first || 'Hráč';
 }
 
 export async function renderBoard(container, profile, toast) {
@@ -56,7 +55,7 @@ export async function renderBoard(container, profile, toast) {
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                 <div>
                   ${post.pinned ? '<span class="pill pill-match" style="margin-bottom:6px;">📌 Připnuto</span><br>' : ''}
-                  <strong>${formatPlayerFull(post.author)}</strong>
+                  <strong>${formatPlayerShort(post.author)}</strong>
                   <span class="meta"> • ${dateText}</span>
                 </div>
                 <div style="display:flex;gap:6px;">
