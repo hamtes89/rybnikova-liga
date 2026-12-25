@@ -59,3 +59,22 @@ export function getJerseyIconSvg(number, color = '#38bdf8', size = 44) {
     </svg>
   `;
 }
+
+// Pro kartičky a celé profily: Martin "Mates" Dvořák
+export function formatPlayerFull(p) {
+  if (!p) return 'Hráč';
+  const first = (p.first_name || '').trim();
+  const last = (p.last_name || '').trim();
+  const nick = (p.nickname || '').trim();
+  if (nick) return `${first} "${nick}" ${last}`.trim();
+  return `${first} ${last}`.trim() || 'Hráč';
+}
+
+// Pro náhled zápasu / led: přezdívka -> příjmení -> jméno
+export function formatPlayerShort(p) {
+  if (!p) return 'Hráč';
+  const nick = (p.nickname || '').trim();
+  const last = (p.last_name || '').trim();
+  const first = (p.first_name || '').trim();
+  return nick || last || first || 'Hráč';
+}

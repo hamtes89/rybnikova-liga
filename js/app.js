@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { getCurrentSession, getCurrentProfile, renderAuthView } from './auth.js';
 import { renderDashboard } from './views/dashboard.js';
+import { renderBoard } from './views/board.js';
 import { renderFinances } from './views/finances.js';
 import { renderStats } from './views/rosterStats.js';
 import { renderAdmin } from './views/admin.js';
@@ -50,7 +51,6 @@ if ('serviceWorker' in navigator) {
 async function route() {
     const hash = location.hash || '';
 
-    // Zachycení pozvánky do týmu z URL
     if (hash.startsWith('#invite?')) {
         const params = new URLSearchParams(hash.split('?')[1]);
         const token = params.get('token');
@@ -76,7 +76,6 @@ async function route() {
         return renderAuthView(appEl, route, toast);
     }
 
-    // Automatické přijetí uložené pozvánky ihned po přihlášení/registraci
     const pendingToken = localStorage.getItem('pending_invite_token');
     if (pendingToken) {
         localStorage.removeItem('pending_invite_token');
@@ -101,6 +100,7 @@ async function route() {
         btn.classList.toggle('active', btn.dataset.route === target);
     });
 
+    if (target === 'board') return renderBoard(appEl, currentProfile, toast);
     if (target === 'finances') return renderFinances(appEl, currentProfile, toast);
     if (target === 'stats') return renderStats(appEl, currentProfile);
     if (target === 'admin') return renderAdmin(appEl, currentProfile, toast, route);

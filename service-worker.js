@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rybnikova-liga-v11';
+const CACHE_NAME = 'rybnikova-liga-v12';
 const APP_SHELL = [
     './',
     './index.html',
@@ -18,8 +18,10 @@ const APP_SHELL = [
     './js/views/finances.js',
     './js/views/rosterStats.js',
     './js/views/admin.js',
+    './js/views/board.js',
     './js/views/liveScorer.js',
     './js/views/liveTicker.js'
+
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,8 +1,29 @@
 import { supabase } from '../supabaseClient.js';
 import { downloadEventIcs } from '../utils/icsExport.js';
 
-export async function renderDashboard(container, profile, toast) {
-  container.innerHTML = '<div class="loader">Načítám zápasy a tréninky…</div>';
+const openEventIds = new Set();
+let showPastEvents = false;
+
+const PLAYER_ICON_SVG = `
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color:var(--ice);flex-shrink:0;">
+    <circle cx="12" cy="5" r="3"/>
+    <path d="M12 9c-3.3 0-6 2.1-6 4.8V20h12v-6.2C18 11.1 15.3 9 12 9z"/>
+  </svg>
+`;
+
+function formatPlayerShort(p) {
+  if (!p) return 'Hráč';
+  const nick = (p.nickname || '').trim();
+  const last = (p.last_name || '').trim();
+  const first = (p.first_name || '').trim();
+  return nick || last || first || 'Hráč';
+}
+
+export async function renderDashboard(container, profile, toast, keepPosition = false) {
+  const savedScrollY = keepPosition ? window.scrollY : null;
+  if (!keepPosition) {
+    container.innerHTML = '<div class="loader">Načítám zápasy a tréninky…</div>';
+  }
 
   const [{ data: events, error }, { data: allProfiles }] = await Promise.all([
     supabase
@@ -25,6 +46,10 @@ export async function renderDashboard(container, profile, toast) {
     (ev) => isSuper || ev.type === 'training' || ev.team_id === profile.team_id
   );
 
+  const nowMs = Date.now();
+  const upcomingEvents = visibleEvents.filter((ev) => new Date(ev.event_date).getTime() >= nowMs - 2 * 3600 * 1000 && !ev.is_finished);
+  const pastEvents = visibleEvents.filter((ev) => !upcomingEvents.includes(ev)).reverse();
+
   const canManageEvent = (ev) =>
     isSuper ||
     (profile.role === 'captain' && ev.type === 'match' && ev.team_id === profile.team_id) ||
@@ -32,6 +57,13 @@ export async function renderDashboard(container, profile, toast) {
 
   const statusOrder = { confirmed: 1, waitlisted: 2, unknown: 3, declined: 4 };
   const statusLabel = { confirmed: 'Přihlášen', waitlisted: 'Ve frontě', unknown: 'Nevím', declined: 'Nepřijde' };
+
+  const myBadgeMap = {
+    confirmed: { text: 'JDEŠ', cls: 'att-confirmed' },
+    waitlisted: { text: 'FRONTA', cls: 'att-waitlisted' },
+    unknown: { text: 'NEVÍŠ', cls: 'att-waitlisted' },
+    declined: { text: 'NEJDEŠ', cls: 'att-declined' }
+  };
 
   const buildAttendeeRows = (ev) => {
     const rsvps = ev.rsvps || [];
@@ -49,9 +81,7 @@ export async function renderDashboard(container, profile, toast) {
       const diff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
       if (diff !== 0) return diff;
       if (a.status === 'waitlisted') return (a.pos || 999) - (b.pos || 999);
-      return (a.player.last_name || a.player.first_name || '').localeCompare(
-        b.player.last_name || b.player.first_name || '', 'cs'
-      );
+      return formatPlayerShort(a.player).localeCompare(formatPlayerShort(b.player), 'cs');
     });
 
     if (!merged.length) return '<p class="meta">Zatím žádní hráči v týmu.</p>';
@@ -60,7 +90,7 @@ export async function renderDashboard(container, profile, toast) {
       <div class="attendee-list">
         ${merged.map(({ player, status, pos }) => `
           <div class="attendee-row">
-            <span><strong>#${player.jersey_number ?? '?'}</strong> ${player.nickname || player.first_name} ${player.last_name || ''}</span>
+            <span><strong>#${player.jersey_number ?? '?'}</strong> ${formatPlayerShort(player)}</span>
             <div class="att-controls">
               <span class="att-badge att-${status}">${status === 'waitlisted' && pos ? `Fronta #${pos}` : statusLabel[status]}</span>
               ${canSet ? `
@@ -74,71 +104,112 @@ export async function renderDashboard(container, profile, toast) {
     `;
   };
 
+  const renderEventBubble = (ev, isPast = false) => {
+    const rsvps = ev.rsvps || [];
+    const confirmed = rsvps.filter((r) => r.status === 'confirmed').length;
+    const myStatus = rsvps.find((r) => r.profile_id === profile.id)?.status || 'unknown';
+    const myBadge = myBadgeMap[myStatus] || myBadgeMap.unknown;
+    const isLow = !isPast && ev.type === 'match' && confirmed < 7;
+    const isOpen = openEventIds.has(ev.id);
+    const dateText = new Date(ev.event_date).toLocaleString('cs-CZ', {
+      weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    return `
+      <details class="match-bubble ${isLow ? 'alert-low' : ''}" data-event-id="${ev.id}" ${isOpen ? 'open' : ''}>
+        <summary class="match-bubble-head">
+          <div style="min-width:0;">
+            <div class="match-bubble-time">
+              <span>${dateText}</span>
+              <span class="att-badge ${myBadge.cls}">${myBadge.text}</span>
+            </div>
+            <div class="match-bubble-title">${ev.title}${ev.opponent_name ? ` vs. ${ev.opponent_name}` : ''}</div>
+          </div>
+          <span class="match-bubble-count" title="Přihlášeno hráčů">
+            ${PLAYER_ICON_SVG}
+            ${confirmed}/${ev.capacity}
+          </span>
+        </summary>
+
+        <div class="match-bubble-body">
+          <p class="meta" style="margin-top:10px;">
+            <span class="pill ${ev.type === 'match' ? 'pill-match' : 'pill-training'}">${ev.type === 'match' ? 'Zápas' : 'Trénink'}</span>
+            • 📍 Zimák Mělník • 💰 ${ev.total_cost || 0} Kč
+          </p>
+
+          ${isLow ? `<div class="pill pill-warn" style="margin-bottom:8px;">⚠️ Chybí hráči (${confirmed}/7)</div>` : ''}
+
+          <div class="btn-group">
+            <button class="btn btn-ok rsvp-btn ${myStatus === 'confirmed' || myStatus === 'waitlisted' ? 'active-state' : ''}" data-status="confirmed">Ano</button>
+            <button class="btn btn-ghost rsvp-btn ${myStatus === 'unknown' ? 'active-state' : ''}" data-status="unknown">Nevím</button>
+            <button class="btn btn-danger rsvp-btn ${myStatus === 'declined' ? 'active-state' : ''}" data-status="declined">Ne</button>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+            <button class="btn btn-ok btn-sm btn-wa" type="button">💬 WhatsApp</button>
+            <button class="btn btn-ghost btn-sm btn-ics" type="button">📲 .ics</button>
+            ${ev.type === 'match' ? `<button class="btn btn-ghost btn-sm btn-ticker" type="button">📺 Live Ticker</button>` : ''}
+            ${canManageEvent(ev) && ev.type === 'match' ? `<button class="btn btn-sm btn-scorer-link" type="button">📝 Zapisovatelka</button>` : ''}
+            ${canManageEvent(ev) ? `
+              <button class="btn btn-warn btn-sm btn-edit" type="button">✏️ Upravit</button>
+              <button class="btn btn-danger btn-sm btn-del" type="button">🗑 Smazat</button>
+            ` : ''}
+          </div>
+
+          <div class="scorer-link-out meta" style="margin-top:10px;word-break:break-all;"></div>
+
+          <div style="margin-top:14px;">
+            <strong style="font-size:0.9rem;color:var(--muted);">Docházka hráčů (${confirmed} přihlášeno)</strong>
+            <div style="margin-top:8px;">${buildAttendeeRows(ev)}</div>
+          </div>
+        </div>
+      </details>
+    `;
+  };
+
   const statusBanner = profile.teams?.name
     ? `<div class="banner-ok">✅ ${profile.teams.name}${profile.jersey_number ? ` • Dres #${profile.jersey_number}` : ''} • Role: <strong>${profile.role}</strong></div>`
     : `<div class="panel" style="border-color:var(--warn);">Zatím nejsi v žádném týmu. Požádej kapitána o pozvánku nebo si jako správce založ tým v záložce <strong>Správa</strong>.</div>`;
 
-  container.innerHTML = statusBanner + (visibleEvents.length === 0
+  const upcomingHtml = upcomingEvents.length === 0
     ? `<div class="panel empty-state">
          <img src="./assets/empty-ice.png" alt="Prázdný led" onerror="this.remove()" />
          <h3 style="margin-bottom:4px;">Na ledě je zatím prázdno</h3>
-         <p class="meta">Zatím nejsou naplánované žádné akce. Přidej je v záložce <strong>Správa</strong>.</p>
+         <p class="meta">Žádné nadcházející zápasy. Přidej je v záložce <strong>Správa</strong>.</p>
        </div>`
-    : visibleEvents.map((ev) => {
-      const rsvps = ev.rsvps || [];
-      const confirmed = rsvps.filter((r) => r.status === 'confirmed').length;
-      const myStatus = rsvps.find((r) => r.profile_id === profile.id)?.status || 'unknown';
-      const isLow = ev.type === 'match' && confirmed < 7;
-      const dateText = new Date(ev.event_date).toLocaleString('cs-CZ', {
-        weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
+    : upcomingEvents.map((ev) => renderEventBubble(ev, false)).join('');
 
-      return `
-          <article class="event-card ${isLow ? 'alert-low' : ''}" data-event-id="${ev.id}">
-            <div class="event-header">
-              <div>
-                <span class="pill ${ev.type === 'match' ? 'pill-match' : 'pill-training'}">${ev.type === 'match' ? 'Zápas' : 'Trénink'}</span>
-                <h3 style="margin-top:8px;">${ev.title}${ev.opponent_name ? ` vs. ${ev.opponent_name}` : ''}</h3>
-                <p class="meta">🗓 ${dateText} • 📍 Zimák Mělník • 💰 ${ev.total_cost || 0} Kč</p>
-              </div>
-              <div style="text-align:right;">
-                <strong style="font-size:1.1rem;">${confirmed} / ${ev.capacity}</strong>
-              </div>
-            </div>
+  const pastToggleHtml = pastEvents.length > 0
+    ? `
+      <div style="margin-top:16px;text-align:center;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-past">
+          ${showPastEvents ? 'Skrýt minulé akce' : `Ukázat minulé akce (${pastEvents.length})`}
+        </button>
+      </div>
+      ${showPastEvents ? `<div style="margin-top:12px;">${pastEvents.map((ev) => renderEventBubble(ev, true)).join('')}</div>` : ''}
+    `
+    : '';
 
-            ${isLow ? `<div class="pill pill-warn" style="margin-bottom:8px;">⚠️ Chybí hráči (${confirmed}/7)</div>` : ''}
+  container.innerHTML = statusBanner + upcomingHtml + pastToggleHtml + `<div id="edit-modal" class="modal-backdrop hidden"></div>`;
 
-            <div class="btn-group">
-              <button class="btn btn-ok rsvp-btn ${myStatus === 'confirmed' || myStatus === 'waitlisted' ? 'active-state' : ''}" data-status="confirmed">Ano</button>
-              <button class="btn btn-ghost rsvp-btn ${myStatus === 'unknown' ? 'active-state' : ''}" data-status="unknown">Nevím</button>
-              <button class="btn btn-danger rsvp-btn ${myStatus === 'declined' ? 'active-state' : ''}" data-status="declined">Ne</button>
-            </div>
+  const pastBtn = container.querySelector('#btn-toggle-past');
+  if (pastBtn) {
+    pastBtn.onclick = () => {
+      showPastEvents = !showPastEvents;
+      renderDashboard(container, profile, toast, true);
+    };
+  }
 
-            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-              <button class="btn btn-ghost btn-sm btn-ics" type="button">📲 .ics</button>
-              ${ev.type === 'match' ? `<button class="btn btn-ghost btn-sm btn-ticker" type="button">📺 Live Ticker</button>` : ''}
-              ${canManageEvent(ev) && ev.type === 'match' ? `<button class="btn btn-sm btn-scorer-link" type="button">📝 Odkaz pro zapisovatelku</button>` : ''}
-              ${canManageEvent(ev) ? `
-                <button class="btn btn-warn btn-sm btn-edit" type="button">✏️ Upravit</button>
-                <button class="btn btn-danger btn-sm btn-del" type="button">🗑 Smazat</button>
-              ` : ''}
-            </div>
-
-            <div class="scorer-link-out meta" style="margin-top:10px;word-break:break-all;"></div>
-
-            <details class="attendee-details" open>
-              <summary>Docházka hráčů (${confirmed} přihlášeno)</summary>
-              ${buildAttendeeRows(ev)}
-            </details>
-          </article>
-        `;
-    }).join('')) + `<div id="edit-modal" class="modal-backdrop hidden"></div>`;
-
-  container.querySelectorAll('.event-card').forEach((card) => {
-    const eventId = card.dataset.eventId;
+  container.querySelectorAll('.match-bubble').forEach((detailsEl) => {
+    const eventId = detailsEl.dataset.eventId;
     const ev = visibleEvents.find((x) => x.id === eventId);
 
-    card.querySelectorAll('.rsvp-btn').forEach((btn) => {
+    detailsEl.addEventListener('toggle', () => {
+      if (detailsEl.open) openEventIds.add(eventId);
+      else openEventIds.delete(eventId);
+    });
+
+    detailsEl.querySelectorAll('.rsvp-btn').forEach((btn) => {
       btn.onclick = async () => {
         btn.disabled = true;
         const { error: rpcErr } = await supabase.rpc('rsvp_for_event', {
@@ -146,11 +217,11 @@ export async function renderDashboard(container, profile, toast) {
         });
         if (rpcErr) toast(rpcErr.message, 'error');
         else toast('Docházka uložena.', 'ok');
-        await renderDashboard(container, profile, toast);
+        await renderDashboard(container, profile, toast, true);
       };
     });
 
-    card.querySelectorAll('.admin-rsvp').forEach((btn) => {
+    detailsEl.querySelectorAll('.admin-rsvp').forEach((btn) => {
       btn.onclick = async () => {
         btn.disabled = true;
         const { error: aErr } = await supabase.rpc('admin_set_rsvp', {
@@ -158,15 +229,27 @@ export async function renderDashboard(container, profile, toast) {
         });
         if (aErr) toast(aErr.message, 'error');
         else toast('Docházka hráče upravena.', 'ok');
-        await renderDashboard(container, profile, toast);
+        await renderDashboard(container, profile, toast, true);
       };
     });
 
-    card.querySelector('.btn-ics').onclick = () => downloadEventIcs(ev);
-    const tickerBtn = card.querySelector('.btn-ticker');
+    const waBtn = detailsEl.querySelector('.btn-wa');
+    if (waBtn) {
+      waBtn.onclick = () => {
+        const confirmed = (ev.rsvps || []).filter((r) => r.status === 'confirmed').length;
+        const dt = new Date(ev.event_date).toLocaleString('cs-CZ', {
+          weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        const text = `🏒 ${ev.title}${ev.opponent_name ? ` vs. ${ev.opponent_name}` : ''}\n🗓 ${dt} • Zimák Mělník\n👥 Potvrzeno: ${confirmed}/${ev.capacity}\n\nPotvrď účast tady: ${location.origin}${location.pathname}#dashboard`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      };
+    }
+
+    detailsEl.querySelector('.btn-ics').onclick = () => downloadEventIcs(ev);
+    const tickerBtn = detailsEl.querySelector('.btn-ticker');
     if (tickerBtn) tickerBtn.onclick = () => { location.hash = `#ticker?event=${eventId}`; };
 
-    const scorerBtn = card.querySelector('.btn-scorer-link');
+    const scorerBtn = detailsEl.querySelector('.btn-scorer-link');
     if (scorerBtn) {
       scorerBtn.onclick = async () => {
         scorerBtn.disabled = true;
@@ -179,7 +262,7 @@ export async function renderDashboard(container, profile, toast) {
           return;
         }
         const url = `${location.origin}${location.pathname}#scorer?event=${eventId}&token=${token}`;
-        const out = card.querySelector('.scorer-link-out');
+        const out = detailsEl.querySelector('.scorer-link-out');
         out.innerHTML = `<div class="banner-ok" style="margin:8px 0 0;"><strong>Odkaz pro zapisovatelku:</strong><br><a href="${url}" style="color:var(--ice);">${url}</a><br><button type="button" class="btn btn-sm btn-copy-link" style="margin-top:8px;">Kopírovat odkaz</button></div>`;
         out.querySelector('.btn-copy-link').onclick = async () => {
           await navigator.clipboard?.writeText(url);
@@ -188,17 +271,21 @@ export async function renderDashboard(container, profile, toast) {
       };
     }
 
-    const delBtn = card.querySelector('.btn-del');
+    const delBtn = detailsEl.querySelector('.btn-del');
     if (delBtn) {
       delBtn.onclick = async () => {
         if (!confirm(`Opravdu smazat akci „${ev.title}“?`)) return;
         const { error: delErr } = await supabase.from('events').delete().eq('id', eventId);
         if (delErr) toast(delErr.message, 'error');
-        else { toast('Akce smazána.', 'ok'); await renderDashboard(container, profile, toast); }
+        else {
+          openEventIds.delete(eventId);
+          toast('Akce smazána.', 'ok');
+          await renderDashboard(container, profile, toast, true);
+        }
       };
     }
 
-    const editBtn = card.querySelector('.btn-edit');
+    const editBtn = detailsEl.querySelector('.btn-edit');
     if (editBtn) {
       editBtn.onclick = () => {
         const modal = container.querySelector('#edit-modal');
@@ -234,9 +321,16 @@ export async function renderDashboard(container, profile, toast) {
           }).eq('id', eventId);
           modal.classList.add('hidden');
           if (updErr) toast(updErr.message, 'error');
-          else { toast('Akce upravena.', 'ok'); await renderDashboard(container, profile, toast); }
+          else {
+            toast('Akce upravena.', 'ok');
+            await renderDashboard(container, profile, toast, true);
+          }
         };
       };
     }
   });
+
+  if (savedScrollY !== null) {
+    requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
+  }
 }
