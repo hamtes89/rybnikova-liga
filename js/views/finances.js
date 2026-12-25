@@ -47,14 +47,31 @@ export async function renderFinances(container, profile, toast, keepPosition = f
     let query = supabase
       .from('profiles')
       .select('id, first_name, last_name, nickname, jersey_number, team_id, balance')
-      .order('balance', { ascending: false });
+      .order('last_name', { ascending: true });
 
     if (!isSuper && profile.team_id) {
       query = query.eq('team_id', profile.team_id);
     }
 
-    const { data: teamRows } = await query;
-    manageBalances = teamRows || [];
+    const [{ data: teamRows }, { data: allUnpaid }] = await Promise.all([
+      query,
+      supabase
+        .from('ledger_entries')
+        .select('profile_id, amount')
+        .eq('is_paid', false)
+    ]);
+
+    const ledgerByProfile = {};
+    (allUnpaid || []).forEach((le) => {
+      ledgerByProfile[le.profile_id] = (ledgerByProfile[le.profile_id] || 0) + Number(le.amount || 0);
+    });
+
+    manageBalances = (teamRows || [])
+      .map((u) => ({
+        ...u,
+        balance: Number(u.balance || 0) + Number(ledgerByProfile[u.id] || 0)
+      }))
+      .sort((a, b) => b.balance - a.balance);
   }
 
   container.innerHTML = `
@@ -87,20 +104,20 @@ export async function renderFinances(container, profile, toast, keepPosition = f
               <thead><tr><th>#</th><th>Hráč</th><th>Zůstatek</th><th></th></tr></thead>
               <tbody>
                 ${manageBalances.map((u) => {
-    const bal = Number(u.balance || 0);
-    return `
+                  const bal = Number(u.balance || 0);
+                  return `
                     <tr>
                       <td><strong>${u.jersey_number ?? '?'}</strong></td>
                       <td>${formatPlayerFull(u)}</td>
                       <td style="color:${bal > 0 ? 'var(--warn)' : 'var(--ok)'};font-weight:800;">${bal.toFixed(0)} Kč</td>
                       <td style="white-space:nowrap;">
                         ${bal > 0
-        ? `<button type="button" class="btn btn-ok btn-xs btn-reset-bal" data-uid="${u.id}" data-name="${formatPlayerFull(u)}">Vynulovat</button>`
-        : '<span class="meta">OK</span>'}
+                          ? `<button type="button" class="btn btn-ok btn-xs btn-reset-bal" data-uid="${u.id}" data-name="${formatPlayerFull(u)}">Vynulovat</button>`
+                          : '<span class="meta">OK</span>'}
                       </td>
                     </tr>
                   `;
-  }).join('')}
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -132,7 +149,7 @@ export async function renderFinances(container, profile, toast, keepPosition = f
   container.querySelectorAll('.btn-reset-bal').forEach((btn) => {
     btn.onclick = async () => {
       const name = btn.dataset.name;
-      if (!confirm(`Opravdu vynulovat zůstatek za zápasy u hráče ${name}?`)) return;
+      if (!confirm(`Opravdu vynulovat všechny dluhy u hráče ${name}?`)) return;
       btn.disabled = true;
       const { error } = await supabase.rpc('reset_player_balance', { p_profile_id: btn.dataset.uid });
       if (error) {
