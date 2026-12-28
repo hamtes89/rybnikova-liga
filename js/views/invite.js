@@ -41,7 +41,14 @@ export async function renderInvite(container, token, toast, reloadApp) {
 
         try {
             if (submitMode === 'signup') {
-                const { data, error } = await supabase.auth.signUp({ email, password });
+                const redirectUrl = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+                const { data, error } = await supabase.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        emailRedirectTo: redirectUrl
+                    }
+                });
                 if (error) throw error;
 
                 if (!data.session) {
