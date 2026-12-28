@@ -9,7 +9,9 @@ export async function getCurrentProfile(userId) {
     const { data, error } = await supabase
         .from('profiles')
         .select('*, teams(id, name, primary_color, secondary_color)')
-        .eq('id', userId)
+        .or(`auth_user_id.eq.${userId},id.eq.${userId}`)
+        .order('team_id', { ascending: false, nullsFirst: false })
+        .limit(1)
         .single();
     if (error) throw error;
     return data;
