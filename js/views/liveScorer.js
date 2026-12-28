@@ -29,7 +29,7 @@ export async function renderLiveScorer(container, eventId, token, toast) {
   const renderSummary = () => {
     const rows = roster.map((p) => {
       const goals = logs.filter((l) => !l.is_undone && l.event_type === 'goal' && l.player_id === p.id).length;
-      const assists = logs.filter((l) => !l.is_undone && l.event_type === 'goal' && (l.assist1_id === p.id || l.assist2_id === p.id)).length;
+      const assists = logs.filter((l) => !l.is_undone && l.event_type === 'goal' && l.assist1_id === p.id).length;
       const shots = logs.filter((l) => !l.is_undone && (l.event_type === 'goal' || l.event_type === 'shot') && l.player_id === p.id).length;
       const penalties = logs.filter((l) => !l.is_undone && l.event_type === 'penalty' && l.player_id === p.id).length;
       return { p, goals, assists, shots, penalties };
@@ -258,46 +258,42 @@ export async function renderLiveScorer(container, eventId, token, toast) {
   function openAssistModal(scorerId) {
     const modal = container.querySelector('#assist-modal');
     const others = roster.filter((p) => p.id !== scorerId);
-    let a1 = null;
-    let a2 = null;
 
-    const paint = () => {
-      modal.innerHTML = `
-        <div class="modal-box">
-          <h3 style="margin-top:0;">Gól! Vyber asistence</h3>
-          <p class="meta">1.: <strong>${a1 ? getPlayerLabel(a1) : '—'}</strong> • 2.: <strong>${a2 ? getPlayerLabel(a2) : '—'}</strong></p>
-          <div class="assist-grid">
-            ${others.map((p) => `
-              <button class="btn ${p.id === a1 || p.id === a2 ? 'btn-ok' : 'btn-ghost'} pick-a" data-id="${p.id}">
-                #${p.jersey_number ?? '?'} ${p.nickname || p.first_name}
-              </button>
-            `).join('')}
-          </div>
-          <div class="row-2">
-            <button class="btn btn-ghost" id="btn-no-assist">Bez asistence</button>
-            <button class="btn btn-ok" id="btn-save-goal">Uložit gól</button>
-          </div>
+    modal.innerHTML = `
+      <div class="modal-box">
+        <h3 style="margin-top:0;">Gól! Kdo asistoval?</h3>
+        <div class="assist-grid">
+          ${others.map((p) => `
+            <button type="button" class="btn btn-ghost pick-a" data-id="${p.id}">
+              #${p.jersey_number ?? '?'} ${p.nickname || p.first_name}
+            </button>
+          `).join('')}
         </div>
-      `;
-      modal.classList.remove('hidden');
+        <div class="row-2">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-goal">Zrušit</button>
+          <button type="button" class="btn btn-ok" id="btn-no-assist">Bez asistence</button>
+        </div>
+      </div>
+    `;
+    modal.classList.remove('hidden');
 
-      modal.querySelectorAll('.pick-a').forEach((b) => {
-        b.onclick = () => {
-          const id = b.dataset.id;
-          if (!a1) a1 = id;
-          else if (a1 === id) a1 = null;
-          else if (!a2) a2 = id;
-          else if (a2 === id) a2 = null;
-          else a2 = id;
-          paint();
-        };
-      });
+    modal.querySelectorAll('.pick-a').forEach((b) => {
+      b.onclick = () => {
+        modal.classList.add('hidden');
+        sendEvent('goal', scorerId, b.dataset.id, null);
+      };
+    });
 
-      modal.querySelector('#btn-no-assist').onclick = () => { modal.classList.add('hidden'); sendEvent('goal', scorerId, null, null); };
-      modal.querySelector('#btn-save-goal').onclick = () => { modal.classList.add('hidden'); sendEvent('goal', scorerId, a1, a2); };
+    modal.querySelector('#btn-no-assist').onclick = () => {
+      modal.classList.add('hidden');
+      sendEvent('goal', scorerId, null, null);
     };
-    paint();
+
+    modal.querySelector('#btn-cancel-goal').onclick = () => {
+      modal.classList.add('hidden');
+    };
   }
+
 
   render();
 }

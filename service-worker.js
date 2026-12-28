@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rybnikova-liga-v22';
+const CACHE_NAME = 'rybnikova-liga-v23';
 const APP_SHELL = [
     './',
     './index.html',

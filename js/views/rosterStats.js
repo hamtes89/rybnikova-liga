@@ -59,8 +59,11 @@ export async function renderStats(container, profile) {
     const imgSrc = p.avatar_url || fallbackImg;
     const safeName = p.nickname || p.first_name || 'Hráč';
     const svgFallback = getHockeyAvatarSvg(p.jersey_number, primary, secondary)
-      .replace(/"/g, '"')
+      .replace(/"/g, '&quot;')
       .replace(/'/g, "\\'");
+
+    // uvnitř HTML karty smaž inline style u <img>:
+    // <img src="${imgSrc}" alt="${safeName}" loading="lazy" onerror="this.parentElement.innerHTML='${svgFallback}'" />
 
     return `
           <div class="player-card">
@@ -73,7 +76,6 @@ export async function renderStats(container, profile) {
                 src="${imgSrc}"
                 alt="${safeName}"
                 loading="lazy"
-                style="width:100%;height:100%;object-fit:cover;border-radius:12px;"
                 onerror="this.parentElement.innerHTML='${svgFallback}'"
               />
             </div>
@@ -82,6 +84,7 @@ export async function renderStats(container, profile) {
             <div class="card-stats">
               <div><strong>${p.goals || 0}</strong><span>Góly</span></div>
               <div><strong>${p.assists || 0}</strong><span>Asist.</span></div>
+              <div><strong>${pts}</strong><span>Body</span></div>
             </div>
           </div>
         `;
@@ -111,4 +114,46 @@ export async function renderStats(container, profile) {
       </table>
     </div>
   `;
+
+  // na konci renderStats() obal registraci posluchačů do podmínky:
+  const preview = document.getElementById('card-preview');
+  const previewSlot = document.getElementById('card-preview-slot');
+
+  if (preview && !preview.dataset.bound) {
+    preview.dataset.bound = '1';
+    const closeBtn = preview.querySelector('.card-preview-close');
+    const backdrop = preview.querySelector('.card-preview-backdrop');
+
+    function openCardPreview(cardEl) {
+      const clone = cardEl.cloneNode(true);
+      clone.removeAttribute('id');
+      previewSlot.innerHTML = '';
+      previewSlot.appendChild(clone);
+      preview.classList.remove('hidden');
+      preview.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeCardPreview() {
+      preview.classList.add('hidden');
+      preview.setAttribute('aria-hidden', 'true');
+      previewSlot.innerHTML = '';
+      document.body.style.overflow = '';
+    }
+
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('.player-card');
+      if (!card || card.closest('#card-preview')) return;
+      if (e.target.closest('button, a')) return;
+      openCardPreview(card);
+    });
+
+    closeBtn.addEventListener('click', closeCardPreview);
+    backdrop.addEventListener('click', closeCardPreview);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !preview.classList.contains('hidden')) {
+        closeCardPreview();
+      }
+    });
+  }
 }
