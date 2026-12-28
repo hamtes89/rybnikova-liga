@@ -7,6 +7,7 @@ import { renderStats } from './views/rosterStats.js';
 import { renderAdmin } from './views/admin.js';
 import { renderLiveScorer } from './views/liveScorer.js';
 import { renderLiveTicker } from './views/liveTicker.js';
+import { renderInvite } from './views/invite.js';
 
 const appEl = document.getElementById('app');
 const mainNav = document.getElementById('main-nav');
@@ -53,8 +54,9 @@ async function route() {
 
     if (hash.startsWith('#invite?')) {
         const params = new URLSearchParams(hash.split('?')[1]);
-        const token = params.get('token');
-        if (token) localStorage.setItem('pending_invite_token', token);
+        mainNav.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        return renderInvite(appEl, params.get('token'), toast, route);
     }
 
     if (hash.startsWith('#scorer?')) {
@@ -66,6 +68,8 @@ async function route() {
 
     if (hash.startsWith('#ticker?')) {
         const params = new URLSearchParams(hash.split('?')[1]);
+        mainNav.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
         return renderLiveTicker(appEl, params.get('event'));
     }
 
@@ -74,20 +78,6 @@ async function route() {
         mainNav.classList.add('hidden');
         logoutBtn.classList.add('hidden');
         return renderAuthView(appEl, route, toast);
-    }
-
-    const pendingToken = localStorage.getItem('pending_invite_token');
-    if (pendingToken) {
-        localStorage.removeItem('pending_invite_token');
-        const { data, error } = await supabase.rpc('accept_team_invite', { p_token: pendingToken });
-        if (error) {
-            toast(error.message, 'error');
-        } else if (data?.team_name) {
-            toast(`Jsi v týmu ${data.team_name}!`, 'ok');
-            sessionStorage.setItem('just_joined_team', data.team_name);
-        }
-        currentProfile = null;
-        if (location.hash.startsWith('#invite?')) location.hash = '#dashboard';
     }
 
     currentProfile = await getCurrentProfile(session.user.id);

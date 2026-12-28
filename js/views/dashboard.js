@@ -147,7 +147,6 @@ export async function renderDashboard(container, profile, toast, keepPosition = 
             ${canManageEvent(ev) && ev.type === 'match' ? `<button class="btn btn-sm btn-scorer-link" type="button">📝 Zapisovatelka</button>` : ''}
             ${canManageEvent(ev) ? `
               <button class="btn btn-warn btn-sm btn-edit" type="button">✏️ Upravit</button>
-              ${canManageEvent(ev) && (ev.total_cost || 0) > 0 ? `<button class="btn btn-ok btn-sm btn-charge" type="button">💰 Rozpočítat (${ev.total_cost} Kč)</button>` : ''}
               <button class="btn btn-danger btn-sm btn-del" type="button">🗑 Smazat</button>
             ` : ''}
           </div>

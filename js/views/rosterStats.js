@@ -54,11 +54,13 @@ export async function renderStats(container, profile) {
     <div class="cards-grid">
       ${list.map((p, idx) => {
     const pts = (p.goals || 0) + (p.assists || 0);
-    const ovr = Math.min(99, 60 + pts * 2 + (p.saves_blocks || 0));
+    const ovr = Math.min(99, 60 + pts * 2);
     const fallbackImg = ACTION_IMAGES[idx % ACTION_IMAGES.length];
     const imgSrc = p.avatar_url || fallbackImg;
     const safeName = p.nickname || p.first_name || 'Hráč';
-    const svgFallback = getHockeyAvatarSvg(p.jersey_number, primary, secondary).replace(/"/g, '"');
+    const svgFallback = getHockeyAvatarSvg(p.jersey_number, primary, secondary)
+      .replace(/"/g, '"')
+      .replace(/'/g, "\\'");
 
     return `
           <div class="player-card">
@@ -80,7 +82,6 @@ export async function renderStats(container, profile) {
             <div class="card-stats">
               <div><strong>${p.goals || 0}</strong><span>Góly</span></div>
               <div><strong>${p.assists || 0}</strong><span>Asist.</span></div>
-              <div><strong>${p.saves_blocks || 0}</strong><span>Bloky</span></div>
             </div>
           </div>
         `;
@@ -91,7 +92,7 @@ export async function renderStats(container, profile) {
       <h3 style="margin-top:0;">Týmová tabulka statistik</h3>
       <table>
         <thead>
-          <tr><th>#</th><th>Hráč</th><th>B</th><th>G</th><th>A</th><th>Bloky</th></tr>
+          <tr><th>#</th><th>Hráč</th><th>B</th><th>G</th><th>A</th></tr>
         </thead>
         <tbody>
           ${list.map((p) => {
@@ -103,7 +104,6 @@ export async function renderStats(container, profile) {
                 <td><strong>${pts}</strong></td>
                 <td>${p.goals || 0}</td>
                 <td>${p.assists || 0}</td>
-                <td>${p.saves_blocks || 0}</td>
               </tr>
             `;
   }).join('')}

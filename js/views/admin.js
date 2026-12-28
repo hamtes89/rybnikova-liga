@@ -282,12 +282,41 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
     else toast('Číslo účtu uloženo.', 'ok');
   };
 
+  async function copyPlayerInvite(uid, name) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('invite_token, auth_user_id')
+      .eq('id', uid)
+      .single();
+
+    if (error) {
+      toast(error.message, 'error');
+      return;
+    }
+    if (data?.auth_user_id) {
+      toast(`Hráč ${name} už má svůj účet napárovaný.`, 'ok');
+      return;
+    }
+    if (!data?.invite_token) {
+      toast('U hráče chybí invite_token (zkontroluj SQL skript v Supabase).', 'error');
+      return;
+    }
+
+    const url = `${location.origin}${location.pathname}#invite?token=${data.invite_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(`Osobní pozvánka pro ${name} zkopírována!`, 'ok');
+    } catch {
+      prompt(`Zkopíruj pozvánku pro hráče ${name}:`, url);
+    }
+  }
+
   async function loadCaptainRoster() {
     const wrap = container.querySelector('#captain-roster');
     if (!wrap) return;
     const { data: members } = await supabase
       .from('profiles')
-      .select('id, first_name, last_name, nickname, jersey_number, role')
+      .select('id, first_name, last_name, nickname, jersey_number, role, auth_user_id')
       .eq('team_id', profile.team_id)
       .order('last_name', { ascending: true });
 
@@ -309,13 +338,14 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
       return `
               <tr data-uid="${u.id}" data-name="${formatPlayerFull(u)}">
                 <td><strong>${u.jersey_number ?? '?'}</strong></td>
-                <td>${formatPlayerFull(u)}</td>
+                <td>${formatPlayerFull(u)} ${u.auth_user_id ? '<span class="meta">✓</span>' : ''}</td>
                 <td>${u.role}</td>
                 <td style="white-space:nowrap;">
+                  ${!u.auth_user_id ? `<button type="button" class="btn btn-ok btn-xs cap-invite">Pozvat</button>` : ''}
                   ${canRemove ? `
                     <button type="button" class="btn btn-warn btn-xs cap-remove">Odebrat</button>
                     <button type="button" class="btn btn-danger btn-xs cap-delete">Smazat</button>
-                  ` : '<span class="meta">—</span>'}
+                  ` : (!u.auth_user_id ? '' : '<span class="meta">—</span>')}
                 </td>
               </tr>
             `;
@@ -323,6 +353,13 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll('.cap-invite').forEach((btn) => {
+      btn.onclick = () => {
+        const row = btn.closest('tr');
+        copyPlayerInvite(row.dataset.uid, row.dataset.name);
+      };
+    });
 
     wrap.querySelectorAll('.cap-remove').forEach((btn) => {
       btn.onclick = async () => {
@@ -358,7 +395,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
       const isSelf = u.id === profile.id;
       return `
               <tr data-uid="${u.id}" data-name="${formatPlayerFull(u)}">
-                <td><strong>${formatPlayerFull(u)}</strong></td>
+                <td><strong>${formatPlayerFull(u)}</strong> ${u.auth_user_id ? '<span class="meta">✓</span>' : ''}</td>
                 <td>
                   <select class="sa-team">
                     <option value="">— bez týmu —</option>
@@ -373,6 +410,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
                 <td><input class="sa-num" type="number" min="0" max="99" value="${u.jersey_number ?? ''}" style="width:68px;" /></td>
                 <td style="white-space:nowrap;">
                   <button type="button" class="btn btn-sm btn-ok sa-save">Uložit</button>
+                  ${!u.auth_user_id ? `<button type="button" class="btn btn-xs sa-invite" title="Zkopírovat osobní pozvánku">Pozvat</button>` : ''}
                   ${u.team_id ? `<button type="button" class="btn btn-xs btn-warn sa-remove" title="Odebrat z týmu">Odebrat</button>` : ''}
                   ${!isSelf ? `<button type="button" class="btn btn-xs btn-danger sa-delete" title="Smazat profil">Smazat</button>` : ''}
                 </td>
@@ -382,6 +420,13 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll('.sa-invite').forEach((btn) => {
+      btn.onclick = () => {
+        const row = btn.closest('tr');
+        copyPlayerInvite(row.dataset.uid, row.dataset.name);
+      };
+    });
 
     wrap.querySelectorAll('.sa-save').forEach((btn) => {
       btn.onclick = async () => {
