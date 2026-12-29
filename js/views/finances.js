@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient.js';
-import { buildSpaydString } from '../utils/spayd.js';
+import { buildSpaydString, czechAccountToIban } from '../utils/spayd.js';
 
 function formatPlayerFull(p) {
   if (!p) return 'Hráč';
@@ -19,7 +19,7 @@ export async function renderFinances(container, profile, toast, keepPosition = f
   const isSuper = profile.role === 'superadmin';
   const canManage = isSuper || profile.role === 'captain';
 
-  const [{ data: entries }, { data: myProfileRow }] = await Promise.all([
+  const [{ data: entries }, { data: myProfileRow }, { data: bankRow }] = await Promise.all([
     supabase
       .from('ledger_entries')
       .select('*')
@@ -30,8 +30,17 @@ export async function renderFinances(container, profile, toast, keepPosition = f
       .from('profiles')
       .select('balance')
       .eq('id', profile.id)
-      .single()
+      .single(),
+    profile.team_id
+      ? supabase
+        .from('team_bank_settings')
+        .select('iban')
+        .eq('team_id', profile.team_id)
+        .maybeSingle()
+      : Promise.resolve({ data: null })
   ]);
+
+  let currentTeamIban = bankRow?.iban || '';
 
   const matchBalance = Number(myProfileRow?.balance || 0);
   const ledgerTeamDebt = (entries || [])
@@ -80,19 +89,43 @@ export async function renderFinances(container, profile, toast, keepPosition = f
         <div class="meta">Týmová kasa (zápasy + pokuty)</div>
         <div style="font-size:1.8rem;font-weight:900;color:${teamDebt > 0 ? 'var(--warn)' : 'var(--ok)'};">${teamDebt.toFixed(0)} Kč</div>
         ${matchBalance > 0 ? `<div class="meta" style="margin-top:2px;">z toho zápasy: <strong>${matchBalance.toFixed(0)} Kč</strong></div>` : ''}
-        ${teamDebt > 0 ? `<button class="btn btn-sm btn-block" id="qr-team" style="margin-top:8px;">QR platba</button>` : ''}
       </div>
       <div class="panel">
         <div class="meta">Tréninková kasa (čtvrtky)</div>
         <div style="font-size:1.8rem;font-weight:900;color:${trainingDebt > 0 ? 'var(--warn)' : 'var(--ok)'};">${trainingDebt.toFixed(0)} Kč</div>
-        ${trainingDebt > 0 ? `<button class="btn btn-sm btn-block" id="qr-training" style="margin-top:8px;">QR platba</button>` : ''}
       </div>
     </div>
 
-    <div id="qr-modal" class="panel hidden" style="text-align:center;">
-      <h3 id="qr-title" style="margin-top:0;">QR Platba</h3>
-      <div id="qr-target" class="qr-box"></div>
-      <p class="meta" id="qr-info"></p>
+    <div class="panel">
+      <h3 style="margin-top:0;">📱 Rychlý QR kód pro platbu</h3>
+
+      ${canManage && profile.team_id ? `
+        <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border, #334155);">
+          <label for="team-bank-input">Číslo účtu týmu (české nebo IBAN)</label>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <input id="team-bank-input" type="text" value="${currentTeamIban}" placeholder="např. 123456-1234567890/0800" style="flex:1;" />
+            <button type="button" class="btn btn-sm" id="btn-save-bank">Uložit účet</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="row-2">
+        <div>
+          <label for="qr-custom-amount">Částka v Kč (volitelné)</label>
+          <input id="qr-custom-amount" type="number" min="0" step="1" placeholder="prázdné / 0 = doplní odesílatel" />
+        </div>
+        <div>
+          <label for="qr-custom-msg">Poznámka (volitelné)</label>
+          <input id="qr-custom-msg" type="text" maxlength="60" placeholder="např. Hokej" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-ok btn-block" id="btn-gen-qr" style="margin-top:10px;">
+        Vygenerovat QR kód
+      </button>
+      <div id="qr-output-wrap" class="hidden" style="text-align:center;margin-top:14px;">
+        <div id="qr-target" class="qr-box"></div>
+        <p class="meta" id="qr-info"></p>
+      </div>
     </div>
 
     ${canManage ? `
@@ -162,32 +195,60 @@ export async function renderFinances(container, profile, toast, keepPosition = f
     };
   });
 
-  const showQr = async (type, title) => {
-    const { data, error } = await supabase.rpc('get_spayd_payment_data', { p_type: type });
-    if (error || !data?.iban) {
-      toast('Číslo účtu pro tuto kasu ještě nebylo nastaveno.', 'error');
-      return;
-    }
-    const spayd = buildSpaydString(data);
-    const modal = container.querySelector('#qr-modal');
-    const target = container.querySelector('#qr-target');
-    target.innerHTML = '';
-    container.querySelector('#qr-title').textContent = title;
-    container.querySelector('#qr-info').textContent = `Částka: ${Number(data.amount).toFixed(2)} Kč • Zpráva: ${data.message}`;
-    modal.classList.remove('hidden');
+  const saveBankBtn = container.querySelector('#btn-save-bank');
+  if (saveBankBtn) {
+    saveBankBtn.onclick = async () => {
+      const raw = container.querySelector('#team-bank-input').value.trim();
+      const iban = czechAccountToIban(raw);
+      if (!iban) {
+        toast('Neplatný formát čísla účtu (použij např. 123456-1234567890/0800 nebo IBAN).', 'error');
+        return;
+      }
 
-    if (window.QRCode) {
-      new window.QRCode(target, { text: spayd, width: 210, height: 210 });
-    } else {
-      target.textContent = spayd;
-    }
-  };
+      saveBankBtn.disabled = true;
+      const { error } = await supabase
+        .from('team_bank_settings')
+        .upsert({ team_id: profile.team_id, iban }, { onConflict: 'team_id' });
+      saveBankBtn.disabled = false;
 
-  const qrTeamBtn = container.querySelector('#qr-team');
-  if (qrTeamBtn) qrTeamBtn.onclick = () => showQr('match', 'QR Platba – Týmová kasa');
+      if (error) {
+        toast(error.message, 'error');
+      } else {
+        currentTeamIban = iban;
+        container.querySelector('#team-bank-input').value = iban;
+        toast('Číslo účtu týmu uloženo.', 'ok');
+      }
+    };
+  }
 
-  const qrTrBtn = container.querySelector('#qr-training');
-  if (qrTrBtn) qrTrBtn.onclick = () => showQr('training', 'QR Platba – Tréninky');
+  const genQrBtn = container.querySelector('#btn-gen-qr');
+  if (genQrBtn) {
+    genQrBtn.onclick = () => {
+      const iban = czechAccountToIban(currentTeamIban);
+      if (!iban) {
+        toast('Číslo účtu týmu ještě není nastaveno.', 'error');
+        return;
+      }
+
+      const amount = Number(container.querySelector('#qr-custom-amount').value || 0);
+      const message = container.querySelector('#qr-custom-msg').value.trim();
+      const spayd = buildSpaydString({ iban, amount, message });
+
+      const wrap = container.querySelector('#qr-output-wrap');
+      const target = container.querySelector('#qr-target');
+      target.innerHTML = '';
+      wrap.classList.remove('hidden');
+
+      container.querySelector('#qr-info').textContent =
+        `Účet: ${iban} • Částka: ${amount > 0 ? `${amount.toFixed(0)} Kč` : 'doplní odesílatel'}${message ? ` • ${message}` : ''}`;
+
+      if (window.QRCode) {
+        new window.QRCode(target, { text: spayd, width: 210, height: 210 });
+      } else {
+        target.textContent = spayd;
+      }
+    };
+  }
 
   if (savedScrollY !== null) {
     requestAnimationFrame(() => window.scrollTo(0, savedScrollY));

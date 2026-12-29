@@ -16,12 +16,24 @@ export function czechAccountToIban(input) {
 
 export function buildSpaydString({ iban, amount, message }) {
     const cleanIban = String(iban || '').replace(/\s+/g, '').toUpperCase();
-    const formattedAmount = Number(amount || 0).toFixed(2);
-    const cleanMsg = String(message || 'Rybnikova liga')
+    const numAmount = Number(amount || 0);
+
+    let spayd = `SPD*1.0*ACC:${cleanIban}*CC:CZK`;
+
+    if (numAmount > 0) {
+        spayd += `*AM:${numAmount.toFixed(2)}`;
+    }
+
+    const cleanMsg = String(message || '')
+        .trim()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/\*/g, ' ')
         .slice(0, 60);
 
-    return `SPD*1.0*ACC:${cleanIban}*AM:${formattedAmount}*CC:CZK*MSG:${cleanMsg}`;
+    if (cleanMsg) {
+        spayd += `*MSG:${cleanMsg}`;
+    }
+
+    return spayd;
 }
