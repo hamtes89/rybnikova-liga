@@ -56,6 +56,16 @@ export async function renderStats(container, profile) {
   const secondary = profile.teams?.secondary_color || '#0f172a';
   const teamTitle = profile.teams?.name ? ` • ${profile.teams.name}` : '';
 
+  const formatFullName = (p) => {
+    const first = (p.first_name || '').trim();
+    const nick = (p.nickname || '').trim();
+    const last = (p.last_name || '').trim();
+    if (nick) {
+      return [first, `"${nick}"`, last].filter(Boolean).join(' ');
+    }
+    return [first, last].filter(Boolean).join(' ') || 'Hráč';
+  };
+
   if (list.length === 0) {
     container.innerHTML = `
       <h2 style="margin-top:0;">Hráčské kartičky & Síň slávy${teamTitle}</h2>
@@ -69,7 +79,9 @@ export async function renderStats(container, profile) {
     <div class="cards-grid">
       ${list.map((p, idx) => {
     const pts = (p.goals || 0) + (p.assists || 0);
-    const ovr = Math.min(99, 60 + pts * 2);
+    const jerseyLabel = (p.jersey_number !== null && p.jersey_number !== undefined && p.jersey_number !== '')
+      ? `#${p.jersey_number}`
+      : '#';
     const fallbackImg = ACTION_IMAGES[idx % ACTION_IMAGES.length];
     const imgSrc = p.avatar_url || fallbackImg;
     const safeName = p.nickname || p.first_name || 'Hráč';
@@ -79,9 +91,8 @@ export async function renderStats(container, profile) {
 
     return `
           <div class="player-card">
-            <div class="card-top">
-              <span class="card-ovr">${ovr}</span>
-              <span class="card-num">#${p.jersey_number ?? '?'}</span>
+            <div class="card-top" style="justify-content:flex-end;">
+              <span class="card-num">${jerseyLabel}</span>
             </div>
             <div class="card-avatar">
               <img
@@ -92,7 +103,7 @@ export async function renderStats(container, profile) {
               />
             </div>
             <div class="card-name">${safeName}</div>
-            <div class="card-sub">${p.first_name} ${p.last_name || ''} • MVP: ${p.mvp_awards || 0}</div>
+            <div class="card-sub">${p.first_name || ''} ${p.last_name || ''} • MVP: ${p.mvp_awards || 0}</div>
             <div class="card-stats">
               <div><strong>${p.goals || 0}</strong><span>Góly</span></div>
               <div><strong>${p.assists || 0}</strong><span>Asist.</span></div>
@@ -112,10 +123,13 @@ export async function renderStats(container, profile) {
         <tbody>
           ${list.map((p) => {
     const pts = (p.goals || 0) + (p.assists || 0);
+    const jerseyLabel = (p.jersey_number !== null && p.jersey_number !== undefined && p.jersey_number !== '')
+      ? p.jersey_number
+      : '#';
     return `
               <tr>
-                <td><strong>${p.jersey_number ?? '?'}</strong></td>
-                <td>${p.nickname || p.first_name} ${p.last_name || ''}</td>
+                <td><strong>${jerseyLabel}</strong></td>
+                <td>${formatFullName(p)}</td>
                 <td><strong>${pts}</strong></td>
                 <td>${p.goals || 0}</td>
                 <td>${p.assists || 0}</td>

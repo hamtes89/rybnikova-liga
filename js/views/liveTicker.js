@@ -2,12 +2,44 @@ import { supabase } from '../supabaseClient.js';
 import { downloadMatchResultPng } from '../utils/shareCanvas.js';
 import { getJerseyIconSvg } from '../utils/avatarSvg.js';
 
+function renderOutlinedJerseySvg(number, fillColor = '#ffffff', size = 40) {
+  const numText = (number !== null && number !== undefined && number !== '') ? number : '#';
+  const normalized = fillColor.trim().toLowerCase();
+  const isLight = ['#fff', '#ffffff', '#f8fafc', '#f1f5f9', 'white'].includes(normalized);
+  const textColor = isLight ? '#0f172a' : '#ffffff';
+
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+      <path
+        d="M20 10 L10 18 L4 30 L14 34 L18 26 L18 54 L46 54 L46 26 L50 34 L60 30 L54 18 L44 10 L38 14 C34 17 30 17 26 14 Z"
+        fill="${fillColor}"
+        stroke="#000000"
+        stroke-width="3"
+        stroke-linejoin="round"
+      />
+      <text
+        x="32"
+        y="40"
+        text-anchor="middle"
+        font-size="18"
+        font-weight="900"
+        font-family="Plus Jakarta Sans, sans-serif"
+        fill="${textColor}"
+      >${numText}</text>
+    </svg>
+  `;
+}
+
 export async function renderLiveTicker(container, eventId) {
   container.innerHTML = '<div class="loader">Připojuji živý přenos…</div>';
 
   const loadAndRender = async () => {
     const [{ data: ev }, { data: logs }, { data: rsvps }] = await Promise.all([
-      supabase.from('events').select('*').eq('id', eventId).single(),
+      supabase
+        .from('events')
+        .select('*, teams(name, primary_color, secondary_color)')
+        .eq('id', eventId)
+        .single(),
       supabase
         .from('match_events')
         .select('*, profiles:player_id(nickname, first_name, jersey_number)')
@@ -27,6 +59,9 @@ export async function renderLiveTicker(container, eventId) {
       return;
     }
 
+    const teamName = ev.teams?.name || 'Tým';
+    const jerseyColor = ev.teams?.primary_color || '#ffffff';
+
     const roster = (rsvps || []).map((r) => r.profiles).filter(Boolean);
     const totalPenalties = (logs || []).filter((l) => l.event_type === 'penalty').length;
 
@@ -42,7 +77,7 @@ export async function renderLiveTicker(container, eventId) {
       <div class="scorer-shell">
         <div class="scoreboard-compact">
           <div class="sc-side">
-            <span class="sc-team">MY</span>
+            <span class="sc-team">${teamName}</span>
             <span class="sc-num">${ev.home_score ?? 0}</span>
             <span class="sc-shots">Stř.: ${ev.home_shots ?? 0}</span>
           </div>
@@ -77,7 +112,7 @@ export async function renderLiveTicker(container, eventId) {
             <div class="rink-players">
               ${roster.map((p) => `
                 <div class="jersey-card" style="cursor:default;">
-                  ${getJerseyIconSvg(p.jersey_number, '#38bdf8', 40)}
+                  ${renderOutlinedJerseySvg(p.jersey_number, jerseyColor, 40)}
                   <strong>${p.nickname || p.first_name}</strong>
                 </div>
               `).join('')}

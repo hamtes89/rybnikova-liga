@@ -141,6 +141,10 @@ body {
     font-size: 0.96rem;
     font-weight: 700;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     transition: background 0.18s ease, color 0.18s ease, transform 0.08s ease;
 }
 
@@ -149,23 +153,42 @@ body {
     background: var(--surface-2);
 }
 
-/* Světlý režim: zůstává modré aktivní tlačítko + bílá ikona */
+/* Ikony v menu – zvětšeno o 4 px na 32 px */
+.nav-icon {
+    width: 32px !important;
+    height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+    object-fit: contain;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+/* Světlý režim: neaktivní bílé pozadí + modrá ikona */
+[data-theme="light"] .nav-pill .nav-icon {
+    mix-blend-mode: multiply;
+}
+
+/* Světlý režim: aktivní modré tlačítko + čistě bílá ikona bez bílého čtverce */
 [data-theme="light"] .nav-pill.active {
     background: var(--ice-strong);
     color: #ffffff;
+    box-shadow: inset 0 0 0 1.5px var(--ice);
 }
 
 [data-theme="light"] .nav-pill.active .nav-icon {
-    filter: brightness(0) invert(1);
+    filter: grayscale(1) contrast(1000%) invert(1);
+    mix-blend-mode: screen;
 }
 
-/* Tmavý režim: ikony čistě bílé na tmavém pozadí (neaktivní lehce ztlumené) */
-[data-theme="dark"] .nav-icon {
-    filter: brightness(0) invert(1);
+/* Tmavý režim: neaktivní tmavý podklad + bílá ikona bez bílého čtverce */
+[data-theme="dark"] .nav-pill .nav-icon {
+    filter: grayscale(1) contrast(1000%) invert(1);
+    mix-blend-mode: screen;
     opacity: 0.72;
 }
 
-/* Tmavý režim: aktivní tlačítko drží tmavé pozadí, dostane modrý rámeček a jasně bílou ikonu */
+/* Tmavý režim: aktivní tlačítko tmavé s modrým rámečkem + jasně bílá ikona */
 [data-theme="dark"] .nav-pill.active {
     background: var(--surface-2);
     color: #ffffff;
@@ -173,7 +196,8 @@ body {
 }
 
 [data-theme="dark"] .nav-pill.active .nav-icon {
-    filter: brightness(0) invert(1);
+    filter: grayscale(1) contrast(1000%) invert(1);
+    mix-blend-mode: screen;
     opacity: 1;
 }
 
@@ -942,24 +966,6 @@ th {
     border: 1px solid var(--border);
 }
 
-.nav-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-}
-
-/* O něco větší ikonky (po oříznutí v Canvě sednou akorát) */
-.nav-icon {
-    width: 28px !important;
-    height: 28px !important;
-    max-width: 28px !important;
-    max-height: 28px !important;
-    object-fit: contain;
-    flex-shrink: 0;
-    vertical-align: middle;
-}
-
 /* Ukazatel, že na kartu jde kliknout */
 .player-card {
     cursor: pointer;
@@ -1010,9 +1016,14 @@ th {
 
 #card-preview-slot .card-avatar {
     max-height: 58vh;
-    width: auto;
+    width: 100%;
     max-width: 100%;
     margin: 0 auto 10px;
+}
+
+#card-preview-slot .card-avatar img {
+    object-fit: cover;
+    object-position: center center;
 }
 
 .card-preview-close {
