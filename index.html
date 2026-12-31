@@ -16,8 +16,7 @@
     <link rel="stylesheet" href="./css/styles.css" />
     <link rel="stylesheet" href="./css/cards.css" />
     <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-    <link rel="icon" type="image/png" href="./assets/logo.png">
-    <link rel="apple-touch-icon" href="./assets/logo.png">
+
 </head>
 
 <body>
@@ -70,6 +69,64 @@
             <div id="card-preview-slot"></div>
         </div>
     </div>
+
+    <div id="pwa-install-banner" class="hidden"
+        style="position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom, 0px));z-index:180;background:var(--surface);border:1.5px solid var(--ice);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="font-size:0.86rem;line-height:1.35;">
+            <strong style="display:block;">Přidat apku na plochu</strong>
+            <span id="pwa-install-text" style="color:var(--muted);">Ať ji máš hned po ruce jako ikonu.</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <button id="pwa-install-btn" class="btn btn-sm hidden" type="button">Instalovat</button>
+            <button id="pwa-install-close" class="btn btn-ghost btn-xs" type="button" aria-label="Zavřít">×</button>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone || localStorage.getItem('pwaBannerDismissed') === '1') return;
+
+            const banner = document.getElementById('pwa-install-banner');
+            const text = document.getElementById('pwa-install-text');
+            const installBtn = document.getElementById('pwa-install-btn');
+            const closeBtn = document.getElementById('pwa-install-close');
+            let deferredPrompt = null;
+
+            closeBtn.addEventListener('click', () => {
+                banner.classList.add('hidden');
+                localStorage.setItem('pwaBannerDismissed', '1');
+            });
+
+            // Android / Chromium
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.classList.remove('hidden');
+                banner.classList.remove('hidden');
+            });
+
+            installBtn.addEventListener('click', async () => {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                banner.classList.add('hidden');
+            });
+
+            // iOS Safari (nepodporuje beforeinstallprompt)
+            const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+            const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+            if (isIos && isSafari) {
+                text.innerHTML = 'Klepni na <strong>Sdílet</strong> → <strong>Přidat na plochu</strong>.';
+                banner.classList.remove('hidden');
+            }
+
+            window.addEventListener('appinstalled', () => {
+                banner.classList.add('hidden');
+            });
+        })();
+    </script>
 </body>
 
 </html>
