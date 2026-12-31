@@ -149,10 +149,32 @@ body {
     background: var(--surface-2);
 }
 
-.nav-pill.active {
+/* Světlý režim: zůstává modré aktivní tlačítko + bílá ikona */
+[data-theme="light"] .nav-pill.active {
     background: var(--ice-strong);
-    color: #fff;
-    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.28);
+    color: #ffffff;
+}
+
+[data-theme="light"] .nav-pill.active .nav-icon {
+    filter: brightness(0) invert(1);
+}
+
+/* Tmavý režim: ikony čistě bílé na tmavém pozadí (neaktivní lehce ztlumené) */
+[data-theme="dark"] .nav-icon {
+    filter: brightness(0) invert(1);
+    opacity: 0.72;
+}
+
+/* Tmavý režim: aktivní tlačítko drží tmavé pozadí, dostane modrý rámeček a jasně bílou ikonu */
+[data-theme="dark"] .nav-pill.active {
+    background: var(--surface-2);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1.5px var(--ice), 0 0 14px rgba(56, 189, 248, 0.22);
+}
+
+[data-theme="dark"] .nav-pill.active .nav-icon {
+    filter: brightness(0) invert(1);
+    opacity: 1;
 }
 
 /* Hlavní obsah a karty */
@@ -927,11 +949,12 @@ th {
     gap: 5px;
 }
 
+/* O něco větší ikonky (po oříznutí v Canvě sednou akorát) */
 .nav-icon {
-    width: 32px !important;
-    height: 32px !important;
-    max-width: 32px !important;
-    max-height: 32px !important;
+    width: 28px !important;
+    height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
     object-fit: contain;
     flex-shrink: 0;
     vertical-align: middle;

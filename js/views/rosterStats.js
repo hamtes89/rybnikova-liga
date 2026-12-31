@@ -24,13 +24,28 @@ export async function renderStats(container, profile) {
 
   let list = stats || [];
 
-  // V rámci týmu uvidí všichni spoluhráči celý svůj tým (superadmin vidí všechny)
-  if (profile.role !== 'superadmin' && profile.team_id && list.some((p) => 'team_id' in p)) {
-    list = list.filter((p) => p.team_id === profile.team_id);
+  // Skrýt odebrané/neaktivní hráče (pokud view vrací sloupec is_active)
+  if (list.some((p) => 'is_active' in p)) {
+    list = list.filter((p) => p.is_active !== false);
   }
 
-  // Seřadit podle kanadských bodů (góly + asistence), pak podle gólů
+  // Filtrovat podle týmu (i pro superadmina skryje hráče odebrané ze sestavy s prázdným team_id)
+  if (list.some((p) => 'team_id' in p)) {
+    list = list.filter((p) =>
+      profile.role === 'superadmin'
+        ? Boolean(p.team_id)
+        : p.team_id === profile.team_id
+    );
+  }
+
+  // Seřadit: nejdřív hráči s vlastní fotkou, pak podle kanadských bodů a gólů
   list.sort((a, b) => {
+    const hasPhotoA = Boolean(a.avatar_url && a.avatar_url.trim());
+    const hasPhotoB = Boolean(b.avatar_url && b.avatar_url.trim());
+    if (hasPhotoA !== hasPhotoB) {
+      return hasPhotoA ? -1 : 1;
+    }
+
     const ptsA = (a.goals || 0) + (a.assists || 0);
     const ptsB = (b.goals || 0) + (b.assists || 0);
     if (ptsB !== ptsA) return ptsB - ptsA;
@@ -61,9 +76,6 @@ export async function renderStats(container, profile) {
     const svgFallback = getHockeyAvatarSvg(p.jersey_number, primary, secondary)
       .replace(/"/g, '&quot;')
       .replace(/'/g, "\\'");
-
-    // uvnitř HTML karty smaž inline style u <img>:
-    // <img src="${imgSrc}" alt="${safeName}" loading="lazy" onerror="this.parentElement.innerHTML='${svgFallback}'" />
 
     return `
           <div class="player-card">
@@ -115,7 +127,6 @@ export async function renderStats(container, profile) {
     </div>
   `;
 
-  // na konci renderStats() obal registraci posluchačů do podmínky:
   const preview = document.getElementById('card-preview');
   const previewSlot = document.getElementById('card-preview-slot');
 
