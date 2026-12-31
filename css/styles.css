@@ -1019,7 +1019,3 @@ th {
         transform: scale(1);
     }
 }
-
-.nav-pill.active .nav-icon {
-    filter: brightness(0) invert(1);
-}
