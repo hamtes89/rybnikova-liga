@@ -11,6 +11,201 @@ function formatPlayerFull(p) {
   return `${first} ${last}`.trim() || 'Hráč';
 }
 
+function buildSelfProfileHtml(profile) {
+  const avatarSrc = profile.avatar_url || '';
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  return `
+    <div class="panel">
+      <h3 style="margin-top:0;">👤 Můj profil</h3>
+      <form id="self-profile-form">
+        <div class="row-2">
+          <div>
+            <label>Jméno</label>
+            <input id="sp-first" required value="${(profile.first_name || '').replace(/"/g, '&quot;')}" />
+          </div>
+          <div>
+            <label>Příjmení</label>
+            <input id="sp-last" value="${(profile.last_name || '').replace(/"/g, '&quot;')}" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>Přezdívka</label>
+            <input id="sp-nick" value="${(profile.nickname || '').replace(/"/g, '&quot;')}" placeholder="Např. Mates" />
+          </div>
+          <div>
+            <label>Číslo dresu</label>
+            <input id="sp-num" type="number" min="0" max="99" value="${profile.jersey_number ?? ''}" placeholder="0–99" />
+          </div>
+        </div>
+
+        <label>Profilová fotka (na kartičku)</label>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div id="sp-avatar-preview" style="width:64px;height:64px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface-2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            ${avatarSrc
+      ? `<img src="${avatarSrc}" alt="Profilovka" style="width:100%;height:100%;object-fit:cover;object-position:center;" />`
+      : `<span class="meta" style="font-size:0.75rem;">Bez fotky</span>`}
+          </div>
+          <div style="flex:1;min-width:180px;">
+            <input id="sp-avatar-file" type="file" accept="image/*" style="padding:8px;" />
+            <small class="meta" style="display:block;margin-top:4px;">Max. 3 MB (JPG, PNG, WebP)</small>
+          </div>
+        </div>
+
+        <button class="btn btn-ok btn-block" style="margin-top:14px;" type="submit" id="sp-save-btn">
+          Uložit můj profil
+        </button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin-top:0;">🔑 Změna hesla</h3>
+      <form id="self-password-form">
+        <div class="row-2">
+          <div>
+            <label>Nové heslo</label>
+            <input id="sp-new-pass" type="password" minlength="6" required placeholder="Alespoň 6 znaků" />
+          </div>
+          <div>
+            <label>Nové heslo znovu</label>
+            <input id="sp-new-pass-2" type="password" minlength="6" required placeholder="Zopakuj nové heslo" />
+          </div>
+        </div>
+        <button class="btn btn-block" style="margin-top:12px;" type="submit">Změnit heslo</button>
+      </form>
+    </div>
+
+    ${!isStandalone ? `
+      <div class="panel">
+        <h3 style="margin-top:0;">📲 Aplikace na plochu mobilu</h3>
+        <p class="meta" id="sp-install-hint" style="margin-top:0;">Přidej si aplikaci jako ikonu na plochu, ať ji máš hned po ruce.</p>
+        <button type="button" class="btn btn-ghost btn-block" id="sp-install-btn">
+          Přidat apku na plochu
+        </button>
+      </div>
+    ` : ''}
+  `;
+}
+
+function bindSelfProfileHandlers(container, profile, toast, reloadApp) {
+  const profileForm = container.querySelector('#self-profile-form');
+  const fileInput = container.querySelector('#sp-avatar-file');
+  const preview = container.querySelector('#sp-avatar-preview');
+
+  if (fileInput && preview) {
+    fileInput.onchange = () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        toast('Fotka je moc velká (max. 3 MB).', 'error');
+        fileInput.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        preview.innerHTML = `<img src="${ev.target.result}" alt="Náhled" style="width:100%;height:100%;object-fit:cover;object-position:center;" />`;
+      };
+      reader.readAsDataURL(file);
+    };
+  }
+
+  if (profileForm) {
+    profileForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const saveBtn = container.querySelector('#sp-save-btn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Ukládám…';
+
+      try {
+        let avatarUrl = profile.avatar_url || null;
+        const file = fileInput?.files?.[0];
+
+        if (file) {
+          const { data: userData } = await supabase.auth.getUser();
+          const uid = userData?.user?.id || profile.auth_user_id || profile.id;
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const filePath = `${uid}/avatar.${ext}`;
+
+          const { error: upErr } = await supabase.storage
+            .from('avatars')
+            .upload(filePath, file, { upsert: true, contentType: file.type });
+
+          if (upErr) throw upErr;
+
+          const { data: pub } = supabase.storage.from('avatars').getPublicUrl(filePath);
+          avatarUrl = `${pub.publicUrl}?t=${Date.now()}`;
+        }
+
+        const numRaw = container.querySelector('#sp-num').value;
+        const { error: updErr } = await supabase
+          .from('profiles')
+          .update({
+            first_name: container.querySelector('#sp-first').value.trim(),
+            last_name: container.querySelector('#sp-last').value.trim(),
+            nickname: container.querySelector('#sp-nick').value.trim() || null,
+            jersey_number: numRaw !== '' ? Number(numRaw) : null,
+            avatar_url: avatarUrl
+          })
+          .eq('id', profile.id);
+
+        if (updErr) throw updErr;
+
+        toast('Profil uložen!', 'ok');
+        await reloadApp();
+      } catch (err) {
+        toast(err.message || 'Nepodařilo se uložit profil.', 'error');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Uložit můj profil';
+      }
+    };
+  }
+
+  const passForm = container.querySelector('#self-password-form');
+  if (passForm) {
+    passForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const p1 = container.querySelector('#sp-new-pass').value;
+      const p2 = container.querySelector('#sp-new-pass-2').value;
+      if (p1 !== p2) {
+        toast('Hesla se neshodují.', 'error');
+        return;
+      }
+      const { error } = await supabase.auth.updateUser({ password: p1 });
+      if (error) toast(error.message, 'error');
+      else {
+        toast('Heslo změněno!', 'ok');
+        passForm.reset();
+      }
+    };
+  }
+
+  const installBtn = container.querySelector('#sp-install-btn');
+  if (installBtn) {
+    installBtn.onclick = async () => {
+      const globalBannerBtn = document.getElementById('pwa-install-btn');
+      if (globalBannerBtn && !globalBannerBtn.classList.contains('hidden')) {
+        globalBannerBtn.click();
+        return;
+      }
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const hint = container.querySelector('#sp-install-hint');
+      if (isIos) {
+        if (hint) {
+          hint.innerHTML = 'V Safari klepni na ikonu <strong>Sdílet</strong> (čtvereček se šipkou) → <strong>Přidat na plochu</strong>.';
+        }
+        toast('V Safari: Sdílet → Přidat na plochu', 'ok');
+      } else {
+        if (hint) {
+          hint.innerHTML = 'V Chrome / prohlížeči otevři menu <strong>⋮</strong> (vpravo nahoře) → <strong>Přidat na plochu</strong> nebo <strong>Nainstalovat aplikaci</strong>.';
+        }
+        toast('Menu ⋮ → Přidat na plochu', 'ok');
+      }
+    };
+  }
+}
+
 export async function renderAdmin(container, profile, toast, reloadApp) {
   const isSuper = profile.role === 'superadmin';
   const isCaptain = profile.role === 'captain' || isSuper;
@@ -19,17 +214,21 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
   const { data: teams } = await supabase.from('teams').select('*').order('name', { ascending: true });
   const teamList = teams || [];
 
+  let html = buildSelfProfileHtml(profile);
+
   if (!isCaptain && !isOrg) {
-    container.innerHTML = `
+    html += `
       <div class="panel">
-        <h3>Správa týmu</h3>
-        <p class="meta">Tvoje role je <strong>Hráč</strong>. Do týmu se přidáš přes pozvánkový odkaz od svého kapitána.</p>
+        <h3 style="margin-top:0;">🏒 Týmová role</h3>
+        <p class="meta" style="margin:0;">Tvoje role je <strong>Hráč</strong>${profile.teams?.name ? ` (${profile.teams.name})` : ''}.</p>
       </div>
     `;
+    container.innerHTML = html;
+    bindSelfProfileHandlers(container, profile, toast, reloadApp);
     return;
   }
 
-  let html = `
+  html += `
     <div class="panel">
       <h3>🏒 Založit tým</h3>
       <form id="create-team-form">
@@ -172,6 +371,7 @@ export async function renderAdmin(container, profile, toast, reloadApp) {
   }
 
   container.innerHTML = html;
+  bindSelfProfileHandlers(container, profile, toast, reloadApp);
 
   container.querySelector('#create-team-form').onsubmit = async (e) => {
     e.preventDefault();
